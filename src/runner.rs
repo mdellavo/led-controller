@@ -1107,7 +1107,7 @@ fn run_loop(
         let push_pixels = if pixel_tick >= 4 { pixel_tick = 0; true } else { false };
 
         // --- update shared state; push to WebSocket subscribers on any change ---
-        let is_running          = state.is_active();
+        let is_running          = state.is_active() || !composite_handles.is_empty() || !segment_handles.is_empty();
         let current_effect      = state.current_name().map(|n| n.to_string());
         let new_transition      = match &state {
             RunnerState::FadingIn    { .. } => Some("fading_in".into()),
