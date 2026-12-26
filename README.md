@@ -1,90 +1,29 @@
 # LED Controller
 
-A Rust web server for controlling WS2812B LED strips (NeoPixels) on a Raspberry Pi. Effects are written in Lua and hot-loaded at startup, transitions between effects are crossfaded, and everything is controllable from a browser — including on a phone pinned to the home screen.
+A Rust web server for controlling WS2812B (NeoPixel) LED strips on a Raspberry Pi. Effects are Lua scripts loaded at startup, transitions are crossfaded, and everything is controlled from a browser, including a phone with the app installed to the home screen.
 
 ## Features
 
-- Web control panel: start, stop, next, rich effect picker with live search and per-effect descriptions, playlist management
-- **96 effects** — all written in Lua, loaded from the `effects/` directory at startup
-- Lua effect system — add or edit effects without recompiling; any `.lua` file in `effects/` is registered automatically
-- Smooth transitions: fade in on start, fade out on stop, crossfade when switching effects — each with a configurable duration (default 3 s)
-- Sub-pixel antialiasing on all moving effects — point sources split brightness between adjacent LEDs for smooth, flicker-free motion
-- Frame-rate independent animation — all effects scale by delta time, stable at any CPU load or speed setting
-- Gamma correction — perceptual brightness LUT applied at hardware write (configurable exponent, default 2.2)
-- Auto-advance: configurable per-effect play time before moving to the next playlist entry
-- Full playlist management: add, remove, drag-to-reorder, shuffle; drag works on both desktop and mobile touch
-- Per-effect descriptions shown in the effect picker — each effect file declares a `description` string
-- Status box shows current effect name, play timer (updated every second), and achieved FPS (updated every 5 s)
-- Graceful shutdown — SIGINT/SIGTERM triggers a 500 ms fade to black before exiting
-- Persistent state — playlist, speed, brightness, gamma, color order, all durations, palette, and audio settings saved to `led-state.json` and restored on restart
-- Hardware settings configurable live from the web UI: GPIO pin, pixel count, color order, gamma
-- WebSocket push — UI updates within one frame (~16 ms) on any state change; reconnects automatically
-- Mobile-friendly UI — 44 px touch targets, pointer-event drag-to-reorder, always-visible controls on touch devices
-- `NullPixels` dev mode (no hardware required) with debug logging
-- Single binary deployment — Lua VM is vendored; no runtime dependencies on the target beyond the binary and the `effects/` directory
-- **Color palette cycling** — up to 8 swatches cycle at a configurable rate (0.5 s – 30 s per color); available to Lua as `COLOR_R/G/B` and `PALETTE[i]`
-- **Audio reactive** — capture from any system input device; exposes amplitude, beat envelope, bass/mid/high bands, a 16-band spectrum, and detected BPM to every Lua effect
-- **Audio input gain** — post-normalization multiplier to match sensitivity without touching the system mixer
-- **BPM detection + tap tempo** — rolling inter-beat average shown in the UI; manual tap locks the beat clock to a precise tempo; exposed as `AUDIO_BPM` in Lua
-- **Per-band EQ** — 16 independent gain sliders (one per frequency band, 20 Hz – 16 kHz) to boost or cut specific ranges
-- **Real-time spectrum visualizer** — 16-band bar graph updates at ~10 fps in the Audio Input card
-- **Simulated strip preview** — canvas element shows pixel colors at ~15 fps in the browser (works without hardware)
-- **PWA / installable** — `manifest.json` + pass-through service worker; "Add to Home Screen" on Android and iOS
-
-## Changelog
-
-**Current**
-- Simulated strip preview: full-width canvas renders pixel colors at ~15 fps between the Controls and Effect Selector cards, driven by WebSocket pixel data (no hardware required to see effects)
-- Effect picker preview buttons: each row gets a `▶` button (visible on hover) that plays the effect immediately without closing the picker, so you can browse effects and see them live on the canvas strip
-- PWA support: `manifest.json`, SVG icons, pass-through service worker; Android/Chrome shows an install prompt and iOS supports Add to Home Screen
-- BPM detection from rolling inter-beat intervals; exposed as `AUDIO_BPM` Lua global and `audio_bpm` in WebSocket state
-- Tap tempo: clicking Tap ≥ 3 times locks the beat clock; ✕ clears it; locked BPM drives beat generation directly in the audio thread
-- Per-band EQ: 16 independent gain sliders (20 Hz – 16 kHz) in a new Audio EQ card; applied after per-band normalization, persisted across restarts
-- Spectrum visualizer: 16-bar gradient strip in the Audio Input card, pushed via WebSocket at ~10 fps
-- Audio input gain control: post-normalization multiplier slider (×0.1–×5.0), persisted
-
-**v0.6**
-- Rich custom effect picker replaces the native select — each option shows the effect name on one line and the full description on a second dimmed line; a live search/filter field narrows the list
-- ALSA audio device names cleaned up in the dropdown — `CARD=` name is extracted, ambiguous duplicates are disambiguated with a type suffix (hw, plug, sysdefault, etc.)
-- Color palette cycling — single `COLOR_R/G/B` selector replaced by palette cycle speed slider; `COLOR_R/G/B` now steps through palette colors at the configured rate, synchronized across all Lua VMs
-
-**v0.5**
-- 12 additional audio reactive effects (96 total): Beat Bounce, Beat Confetti, Beat Comet, Spectrum Waterfall, Frequency Comets, Harmonic Rings, Audio Fire, Audio Twinkle, Crowd Surf, Bass Treble Split, Audio Plasma, Spectrum Snake
-- Static files are embedded in the binary at compile time — rebuild (`cargo run --features audio`) to pick up HTML/JS changes
-
-**v0.4**
-- Audio reactive effects: USB mic or any system input device selectable from the web UI; device list refreshable without restart; VU meter and beat indicator in the UI
-- Exposes `AUDIO_AMP`, `AUDIO_BEAT`, `AUDIO_BASS`, `AUDIO_MID`, `AUDIO_HIGH`, `AUDIO_SPECTRUM[16]` as Lua globals, updated every frame
-- First audio effects: Audio Pulse, Audio Beat Flash, Audio Spectrum
-- `audio` Cargo feature — `cpal` and `rustfft` are optional; dev builds on macOS compile without them; Pi builds enable with `--features audio`
-- `Cross.toml` — installs `libasound2-dev:arm64` in the cross-compilation container for ALSA support
-
-**v0.3**
-- 81 effects, all running as Lua scripts loaded from `effects/` at startup
-- Lua effect system: hot-load effects without recompiling; each file exports `name`, `description`, `init(n)`, and `update(buf, dt)`
-- Per-effect color palette — up to 8 swatches configurable in the web UI; available as `PALETTE[i]` and `PALETTE_SIZE` in every Lua effect; initialized to 5 evenly-spaced random hues on startup
-- Status box: live play timer (resets on effect change) and FPS counter
-- Graceful shutdown: SIGINT/SIGTERM fades the strip to black over 500 ms before the process exits
-
-**v0.2**
-- WebSocket push replaces 500 ms polling — UI updates within one frame on any state change, with auto-reconnect
-- Mobile-friendly UI — 44 px touch targets, pointer-event drag-to-reorder, always-visible remove buttons on touch devices
-- Persist UI state (playlist, speed, brightness, gamma, color order, durations) across restarts via `led-state.json`
-- GPIO pin, pixel count, color order, and gamma configurable live from the web UI
-- Sub-pixel antialiasing on moving effects; frame-rate-independent trail decay; gamma correction LUT
-
-**v0.1**
-- Axum web server with REST API
-- 23 built-in effects, each running in its own OS thread
-- Smooth fade-in / fade-out / crossfade transitions with configurable durations
-- Playlist management: add, remove, drag-to-reorder, shuffle, auto-advance
-- `NullPixels` dev mode, cross-compilation via `build-pi.sh`
+- **96 Lua effects** in `effects/`; any `.lua` file there is registered at startup, no recompiling
+- Web control panel with a searchable effect picker, per-effect descriptions, live preview and **favorites** pinned to the top
+- **Playlist**: add, remove, drag-to-reorder (desktop and touch), shuffle, add all, clear, auto-advance after a set time
+- **Transitions**: fade in on start, fade out on stop, crossfade between effects, each with a configurable duration (default 3 s)
+- **Composite layers**: run extra effects on top of the main one with `add`, `mix`, `screen` or `multiply` blending and per-layer opacity
+- **Segments**: split the strip into zones, each running its own effect and palette
+- **Palette**: up to 8 colors cycled at a configurable rate and exposed to Lua (`COLOR_R/G/B`, `PALETTE`, `PALETTE_SIZE`)
+- **Audio reactive** (`audio` feature): any input device; amplitude, beat, bass/mid/high, 16-band spectrum, BPM detection, tap tempo, input gain and per-band EQ
+- Speed, brightness, gamma, color order, pixel count and GPIO pin adjustable live from the UI
+- Simulated strip preview in the browser (~15 fps), so effects can be developed without hardware
+- WebSocket push of state to the UI, with automatic reconnect
+- State saved to `led-state.json` and restored on restart
+- Installable as a PWA (manifest + pass-through service worker)
+- Fades to black over 500 ms on SIGINT/SIGTERM
 
 ## Hardware
 
-- Raspberry Pi (any model with GPIO)
-- WS2812B / NeoPixel LED strip connected to **GPIO 18** (PWM0) by default
-- The `rpi_ws281x` C library must be installed on the Pi:
+- Raspberry Pi with GPIO
+- WS2812B / NeoPixel strip, data on **GPIO 18** (PWM0) by default
+- A 3.3 V to 5 V level shifter and a 5 V supply for the strip:
 
 ```mermaid
 graph LR
@@ -115,6 +54,8 @@ graph LR
     PSU -->|"GND"| LED
 ```
 
+The `rpi_ws281x` C library is used for the `hardware` feature. To install it on the Pi:
+
 ```bash
 sudo apt install -y build-essential cmake libclang-dev
 git clone https://github.com/jgarff/rpi_ws281x
@@ -132,82 +73,58 @@ sudo make install
 cargo run
 ```
 
-The server starts on `http://localhost:3000`. Pixel output is logged at `DEBUG` level, showing the first 6 pixel colors as hex on each frame:
+This builds without the `hardware` feature, so pixels go to `NullPixels`. Open `http://localhost:3000`; the strip preview shows the output. To log the first pixels of each frame:
 
 ```bash
 RUST_LOG=led_controller=debug cargo run
 ```
 
+`static/` files are embedded in the binary with `include_str!`, so rebuild after editing HTML/JS. Lua effects are read from `effects/` at startup, so restart after editing them.
+
+Cargo features:
+
+| Feature | Enables |
+|---|---|
+| `hardware` | Real strip output through `rs_ws281x` (Pi only) |
+| `audio` | Audio input and analysis through `cpal` + `rustfft` (needs ALSA headers on Linux) |
+
 ### Cross-compiling for the Raspberry Pi
 
-Use `build-pi.sh`, which wraps [`cross`](https://github.com/cross-rs/cross) (Docker-based cross compilation). `cross` handles the C toolchain needed for the `hardware` feature automatically. `Cross.toml` adds the ALSA headers needed for the `audio` feature.
-
-**Prerequisites:**
+`build-pi.sh` wraps [`cross`](https://github.com/cross-rs/cross) (Docker-based). It always builds `--release` with the `hardware` feature unless `--no-hardware` is given. `Cross.toml` installs the ALSA headers needed by `audio` for `aarch64`.
 
 ```bash
-cargo install cross
-# Docker must be installed and running
-```
+cargo install cross                 # Docker must be installed and running
 
-**Build and deploy in one step:**
-
-```bash
+./build-pi.sh                       # binary at target/aarch64-unknown-linux-gnu/release/led-controller
 ./build-pi.sh --deploy pi@raspberrypi.local
-```
-
-**With audio reactive support:**
-
-```bash
 ./build-pi.sh --features audio --deploy pi@raspberrypi.local
+./build-pi.sh --target armv7-unknown-linux-gnueabihf --deploy pi@raspberrypi.local   # 32-bit OS
+./build-pi.sh --no-hardware --deploy pi@raspberrypi.local                            # NullPixels build
 ```
-
-**Pass app flags through with `--`:**
-
-```bash
-./build-pi.sh --deploy pi@raspberrypi.local -- --pixels 144 --brightness 80
-```
-
-**Build only:**
-
-```bash
-./build-pi.sh
-# binary at target/aarch64-unknown-linux-gnu/release/led-controller
-```
-
-**32-bit Raspberry Pi OS (Pi 2/3/4 running 32-bit):**
-
-```bash
-./build-pi.sh --target armv7-unknown-linux-gnueabihf --deploy pi@raspberrypi.local
-```
-
-**Dev build (NullPixels, no C library dependency):**
-
-```bash
-./build-pi.sh --no-hardware --deploy pi@raspberrypi.local
-```
-
-Script flags (before `--`):
 
 | Flag | Default | Description |
 |---|---|---|
 | `--target <triple>` | `aarch64-unknown-linux-gnu` | Rust target triple |
-| `--no-hardware` | off | Build without the hardware feature (NullPixels) |
-| `--features <list>` | — | Extra Cargo features (e.g. `audio`) |
-| `--deploy user@host` | — | SCP the binary to the Pi after building |
+| `--no-hardware` | off | Build without the `hardware` feature |
+| `--features <list>` | — | Extra Cargo features, comma-separated (e.g. `audio`) |
+| `--deploy user@host` | — | `scp` the binary to `~/led-controller` on the Pi |
+| `-- <app flags>` | — | Only used to print the suggested run command |
+
+`--deploy` copies only the binary. Copy the effects too:
+
+```bash
+scp -r effects pi@raspberrypi.local:~/
+```
 
 ### On the Raspberry Pi
-
-Once the binary and the `effects/` directory are deployed:
 
 ```bash
 sudo ~/led-controller
 ```
 
-`sudo` is required for GPIO/DMA access. The server listens on `0.0.0.0:3000` — open `http://<pi-ip>:3000` from any device on the network.
+`sudo` is required for GPIO/DMA access. The server listens on `0.0.0.0:3000`. Effects are loaded from `effects/` in the working directory (override with `--effects-dir`).
 
-The `effects/` directory must be present in the working directory (or pass `--effects-dir` to specify a different path).
-
-### Running as a systemd service
+### As a systemd service
 
 ```ini
 # /etc/systemd/system/leds.service
@@ -229,68 +146,58 @@ WantedBy=multi-user.target
 sudo systemctl enable --now leds
 ```
 
-State is written to `led-state.json` in `WorkingDirectory`, so the strip resumes exactly where it left off after a reboot or service restart. Copy the `effects/` directory alongside the binary.
-
 ## Configuration
-
-Options are set via command-line flags. Most have saved-state equivalents — if the flag is omitted, the value from the last run is used. Explicit CLI flags always override saved state.
 
 ```
 Usage: led-controller [OPTIONS]
 
 Options:
-      --pixels <PIXELS>                      Number of LEDs in the strip [default: 60, or saved]
-      --gpio-pin <GPIO_PIN>                  GPIO pin number (hardware only) [default: 18, or saved]
-      --brightness <BRIGHTNESS>              Hardware PWM brightness 0–255 [default: 25]
+      --pixels <PIXELS>                      Number of LEDs [default: 60, or saved]
+      --gpio-pin <GPIO_PIN>                  GPIO pin [default: 18, or saved]
+      --brightness <BRIGHTNESS>              Hardware brightness 0–255 [default: 25]
       --port <PORT>                          Port to listen on [default: 3000]
-      --state-file <STATE_FILE>              Path to persist state across restarts [default: led-state.json]
-      --fade-in-ms <FADE_IN_MS>              Fade-in duration in milliseconds [default: 3000, or saved]
-      --fade-out-ms <FADE_OUT_MS>            Fade-out duration in milliseconds [default: 3000, or saved]
-      --crossfade-ms <CROSSFADE_MS>          Crossfade duration in milliseconds [default: 3000, or saved]
-      --effect-duration-ms <MS>             Time per effect before auto-advancing (0 = infinite) [default: 0, or saved]
-      --color-order <COLOR_ORDER>            Physical color channel order (e.g. rgb, grb, bgr) [default: rgb, or saved]
-      --speed <SPEED>                        Effect speed multiplier [default: 1.0, or saved]
-      --brightness-scale <BRIGHTNESS_SCALE>  Software brightness scale 0.0–1.0 [default: 1.0, or saved]
-      --gamma <GAMMA>                        Gamma correction exponent [default: 2.2, or saved]
-      --effects-dir <EFFECTS_DIR>            Directory to scan for Lua effect scripts [default: effects]
+      --state-file <STATE_FILE>              State file [default: led-state.json]
+      --fade-in-ms <FADE_IN_MS>              Fade-in duration [default: 3000, or saved]
+      --fade-out-ms <FADE_OUT_MS>            Fade-out duration [default: 3000, or saved]
+      --crossfade-ms <CROSSFADE_MS>          Crossfade duration [default: 3000, or saved]
+      --effect-duration-ms <MS>              Time per effect before auto-advance, 0 = never [default: 0, or saved]
+      --color-order <COLOR_ORDER>            Channel order, e.g. rgb, grb, bgr [default: rgb, or saved]
+      --speed <SPEED>                        Speed multiplier [default: 1.0, or saved]
+      --brightness-scale <BRIGHTNESS_SCALE>  Software brightness 0.0–1.0 [default: 1.0, or saved]
+      --gamma <GAMMA>                        Gamma exponent [default: 2.2, or saved]
+      --effects-dir <EFFECTS_DIR>            Lua effects directory [default: effects]
   -h, --help                                 Print help
 ```
 
-Example — 144-pixel strip on GPIO 12, 30 s per effect:
+Example: 144 pixels on GPIO 12, 30 s per effect:
 
 ```bash
 sudo ./led-controller --pixels 144 --gpio-pin 12 --brightness 80 --effect-duration-ms 30000
 ```
 
-All settings (except `--brightness`, `--port`, and `--state-file`) can also be changed live from the web UI and are persisted automatically.
+### State persistence
 
-## State persistence
-
-UI state is saved to `led-state.json` (or the path given by `--state-file`) whenever it changes. On restart the saved values are loaded automatically. The file is plain JSON and can be edited by hand.
-
-What is persisted: playlist order and position, speed, software brightness, gamma, color order, all fade/transition durations, effect duration, GPIO pin, pixel count, whether the strip was running, palette colors and cycle speed, audio device, audio input gain, and per-band EQ gains.
-
-Explicit CLI flags always override saved values for that session, but subsequent web UI changes will be saved over them.
+State is written to `led-state.json` (or `--state-file`) whenever it changes and loaded on start. It holds the playlist and position, running state, speed, brightness, gamma, color order, all durations, GPIO pin, pixel count, palette cycle speed, audio gain, EQ band gains, favorites, composite layers and segments. CLI flags override saved values for that run; later UI changes are saved over them. The palette itself is not saved: it starts as 5 random evenly spaced hues on each launch.
 
 ## Web UI
 
-Open `http://<pi-ip>:3000` in a browser. On Android/Chrome an install prompt appears; on iOS use Share → Add to Home Screen.
+Open `http://<pi-ip>:3000`. On Android/Chrome an install prompt appears; on iOS use Share → Add to Home Screen.
 
 | Section | Controls |
 |---|---|
-| **Status** | Coloured dot (green = running, amber = transitioning, grey = stopped) + current effect name + play timer + FPS |
+| **Status** | Running / transitioning / stopped dot, current effect, play timer, FPS |
 | **Controls** | Start, Next, Stop |
-| **Strip Preview** | Full-width canvas showing live pixel colors at ~15 fps — works without hardware via `NullPixels` |
-| **Select Effect** | Searchable picker; each row shows name + description. `▶` button (hover to reveal) previews the effect immediately on the strip without closing the picker. **Play** commits and closes. |
-| **Playlist** | Ordered list of effects to cycle through. Drag `⠿` to reorder, click `✕` to remove. Dropdown + **Add** to append; **Shuffle** to randomise; **Add All Effects** fills the playlist. |
-| **Speed** | Multiplier applied to every effect's time delta (0.1× – 10.0×, live) |
-| **Brightness** | Software brightness scale applied to all pixel output (0–100%, live) |
-| **Palette** | Up to 8 color swatches — injected as `COLOR_R/G/B` (cycling), `PALETTE[i]`, and `PALETTE_SIZE` into every Lua effect each frame. Cycle speed slider controls how long each color is held (0.5 s – 30 s). |
-| **Audio Input** | Device dropdown + refresh button; VU meter; 16-band spectrum bars; beat dot; BPM display with Tap / ✕ buttons; input gain slider |
-| **Audio EQ** | 16 compact sliders (20 Hz – 16 kHz) for per-band gain (0×–4×); Reset button; persisted |
-| **Effect Duration** | How long each effect plays before auto-advancing (0 = manual only) |
-| **Transition Durations** | Separate sliders for fade-in, crossfade, and fade-out |
-| **Hardware Settings** | Color order (live), gamma (live), LED count and GPIO pin (apply button — reinitializes hardware) |
+| **Strip Preview** | Live canvas of pixel colors (~15 fps) |
+| **Select Effect** | Searchable picker with descriptions; `▶` previews an effect without closing; ★ toggles favorite |
+| **Composite Layers** | Add effects blended on top of the main effect, with opacity and blend mode |
+| **Segments** | Add zones by start / length, each with its own effect and color |
+| **Playlist** | Drag `⠿` to reorder, `✕` to remove, Add, Shuffle, Add All Effects, Clear |
+| **Speed / Brightness** | Speed 0.1×–10×; software brightness 0–100% |
+| **Palette** | Up to 8 swatches and a cycle speed (0.5–30 s per color) |
+| **Audio Input** | Device picker and refresh, VU meter, spectrum, beat dot, BPM with Tap / ✕, input gain |
+| **Audio EQ** | 16 per-band gain sliders (0×–4×) and Reset |
+| **Effect Duration / Transitions** | Auto-advance time; fade-in, crossfade and fade-out durations |
+| **Hardware Settings** | Color order and gamma (live); LED count and GPIO pin (reinitializes hardware) |
 
 ## Effects
 
@@ -466,11 +373,9 @@ The effect appears in the web UI dropdown automatically. No Rust code changes ne
 
 ## API
 
-### `GET /ws` — WebSocket
+### `GET /ws`
 
-Upgrades to a WebSocket connection. The server immediately sends the current state as a JSON text frame, then pushes an updated frame whenever any field changes (within one run-loop frame, ~16 ms). Pixel data is pushed at ~15 fps whenever effects are running. The connection is read-only — the server ignores any frames sent by the client.
-
-Reconnect automatically on close; the server resends the full current state on each new connection.
+WebSocket. Sends the full state as JSON on connect, then again on every change; pixel data is included at ~15 fps while effects run. Client frames are ignored.
 
 ### `GET /api/state`
 
@@ -506,7 +411,10 @@ Reconnect automatically on close; the server resends the full current state on e
   "audio_bpm_locked": false,
   "audio_spectrum": [0.8, 0.6, 0.4, 0.3, 0.2, 0.1, 0.1, 0.05, 0.05, 0.03, 0.02, 0.01, 0.01, 0.0, 0.0, 0.0],
   "audio_band_gains": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8, 0.8, 0.8, 0.8],
-  "pixel_data": [[255,0,0],[128,0,0],[0,0,0]]
+  "pixel_data": [[255,0,0],[128,0,0],[0,0,0]],
+  "favorites": ["Fire"],
+  "composite_layers": [{"effect_name": "Sparkle", "opacity": 0.5, "blend_mode": "screen"}],
+  "segments": [{"id": 1, "name": "Left", "start": 0, "length": 30, "effect_name": "Fire", "palette": [[255,128,0]], "palette_cycle_ms": 5000}]
 }
 ```
 
@@ -515,7 +423,7 @@ Reconnect automatically on close; the server resends the full current state on e
 ### `POST /api/command`
 
 ```json
-{ "action": "<action>", "effect": "<name>", "value_ms": 2000, "value": 1.5, "index": 0, "to_index": 3 }
+{ "action": "<action>", "effect": "<name>", "value_ms": 2000, "value": 1.5, "index": 0, "to_index": 3, "palette": [], "blend_mode": "add", "segment": {} }
 ```
 
 | Action | Extra fields | Description |
@@ -544,37 +452,38 @@ Reconnect automatically on close; the server resends the full current state on e
 | `set_palette_cycle_ms` | `value_ms` | Set how long each palette color is held (ms) |
 | `set_audio_device` | `effect` | Start capturing from the named device (`null` or omit to stop) |
 | `refresh_audio_devices` | — | Re-enumerate input devices and update `audio_devices` in state |
-| `set_audio_gain` | `value` | Set audio input gain multiplier (float, 0.1–5.0) |
+| `set_audio_gain` | `value` | Set audio input gain multiplier (float, clamped to 0.1–10.0; UI slider 0.1–5.0) |
 | `tap_tempo` | — | Record a tap; BPM is locked after ≥ 3 taps within 3 s of each other |
 | `clear_tap_tempo` | — | Clear the tap-locked BPM; revert to auto-detection |
 | `set_band_gain` | `index`, `value` | Set EQ gain for band `index` (0–15); float, 0.0–4.0 |
+| `toggle_favorite` | `effect` | Star / unstar an effect (favorites are pinned to the top of the picker) |
+| `add_composite_layer` | `effect`, `value`, `blend_mode` | Add a layer blended over the main output; `value` = opacity 0–1 (default 1), `blend_mode` = `add` (default), `mix`, `screen` or `multiply` |
+| `update_composite_layer` | `index`, `value`, `blend_mode`, `effect` | Change a layer's opacity, blend mode or effect |
+| `remove_composite_layer` | `index` | Remove a composite layer |
+| `clear_composite_layers` | — | Remove all composite layers |
+| `add_segment` | `segment` | Add a segment: `{"name", "start", "length", "effect_name", "palette", "palette_cycle_ms"}` |
+| `update_segment` | `segment` | Update a segment (matched by `segment.id`) |
+| `remove_segment` | `index` | Remove the segment whose `id` equals `index` |
+
+Unknown actions or missing required fields return `400` with `{"ok": false, "error": "..."}`.
 
 ## Project structure
 
 ```
 src/
-├── main.rs              entry point — CLI flags, Axum routes, graceful shutdown
-├── pixels.rs            PixelStrip trait, NullPixels (dev), NeoPixelStrip (hardware), gamma LUT
-├── audio.rs             AudioAnalysis shared state (amplitude, beat, BPM, band gains, spectrum),
-│                        AudioHandle RAII, list_input_devices / start_audio
-│                        (compiled only with --features audio; stubs otherwise)
-├── runner.rs            effect thread management, fade/crossfade state machine, playlist,
-│                        persistent state, hardware reinit factories, audio handle lifecycle,
-│                        pixel snapshot for strip preview
-├── api.rs               Axum route handlers (HTML, JS, manifest, icons, service worker, WS, REST)
+├── main.rs              CLI flags, Axum routes, graceful shutdown
+├── api.rs               route handlers (embedded static files, WebSocket, REST)
+├── runner.rs            run loop, transitions, playlist, layers, segments, persistent state
+├── pixels.rs            PixelStrip trait, NullPixels, NeoPixelStrip (hardware), gamma LUT
+├── audio.rs             audio capture and analysis (stubs without the `audio` feature)
 └── effects/
-    ├── mod.rs           Effect trait, EffectRegistry (with Lua auto-load)
-    └── lua_effect.rs    LuaEffect wrapper — Lua VM per effect, globals injection, probe_metadata
-effects/                 96 Lua effect scripts (auto-discovered at startup)
-static/
-├── index.html           control panel (embedded in binary via include_str!)
-├── app.js               frontend JS (embedded in binary via include_str!)
-├── manifest.json        PWA manifest
-├── icon.svg             app icon (LED strip motif)
-├── icon-maskable.svg    maskable variant for Android adaptive icons
-└── sw.js                pass-through service worker (enables PWA install prompt)
-Cross.toml               cross-compilation config — installs libasound2-dev:arm64 for audio feature
-led-state.json           persisted UI state (created automatically on first run)
+    ├── mod.rs           Effect trait, EffectRegistry, Lua loader
+    ├── lua_effect.rs    Lua VM per effect, injected globals
+    └── *.rs             built-in Rust effects (overridden by Lua effects of the same name)
+effects/                 96 Lua effect scripts
+static/                  web UI (index.html, app.js), PWA manifest, icons, service worker
+build-pi.sh              cross-compile and deploy script
+Cross.toml               cross container setup (ALSA headers for `audio`)
 ```
 
 ## Transition behavior
@@ -591,46 +500,18 @@ led-state.json           persisted UI state (created automatically on first run)
 | GPIO pin or pixel count changed | Current effect stops, hardware reinitializes, effect restarts with new settings |
 | SIGINT / SIGTERM received | Strip fades to black over 500 ms, then process exits cleanly |
 
-## Feature wishlist
+## Changelog
 
-Ideas for future development, roughly grouped by theme.
+See [CHANGELOG.md](CHANGELOG.md). It is generated from git history by `scripts/changelog.sh` and regenerated automatically on every push to `main`; don't edit it by hand.
 
-### Effect authoring
-- **In-browser Lua editor** — write and hot-reload effects from the UI without SSH
-- **Effect parameters** — Lua effects declare knobs/sliders via metadata; the UI renders them per-effect (e.g. `params = { speed = { min=0.1, max=5, default=1 } }`)
-- **Effect categories/tags** — group effects in the picker (ambient, audio, holiday, etc.)
-- **Favorites** — star effects to pin them to the top of the picker
+## Ideas
 
-### Strip & hardware
-- **Segment support** — divide the strip into zones, each running an independent effect with its own color/palette
-- **Multiple strip support** — drive more than one GPIO output with separate configs
-- **LED matrix mode** — 2D layout so effects can use x/y coordinates
-- **Physical button support** — map GPIO buttons to play/pause/next/stop without opening the UI
-
-### Scheduling & automation
-- **Time-based scheduler** — run specific effects or playlists between set times
-- **Sunrise/sunset mode** — dim to warm white at dusk, off at a configurable hour
-- **Calendar events** — automatic holiday themes (Christmas, Halloween, etc.) by date range
-- **Alarm/flash timer** — flash strip at a scheduled time
-
-### Audio
-- **Onset detection** — distinguish transient attacks (snare hits, plucks) from sustained notes
-- **Key/chord detection** — shift palette hue to match the detected musical key
-
-### Home automation integration
-- **MQTT support** — publish state, subscribe to commands (play, stop, select effect, brightness)
-- **Home Assistant integration** — expose as a light entity via MQTT discovery or native API
-- **REST API polish** — OpenAPI spec so other tools can integrate easily
-
-### Presets & persistence
-- **Named presets** — save the full current state (effect, color, palette, speed, brightness) under a name and recall it
-- **Multiple playlists** — save and switch between named playlists, not just the one active queue
-- **Import/export** — download/upload presets and playlists as JSON
-
-### UI / UX
-- **Keyboard shortcuts** — space = play/pause, arrow keys = next/prev, number keys = brightness steps
-- **Undo for playlist edits** — revert accidental removes or reorders
-
-### Sync & multi-device
-- **Multi-controller sync** — elect one Pi as master; others follow its effect and timestamp over UDP
-- **Art-Net / sACN** — output pixel data over DMX protocols so any lighting software can drive the strip
+- In-browser Lua editor; per-effect parameters declared in Lua; effect categories
+- Multiple strips, 2D matrix layouts, physical buttons
+- Scheduler, sunrise/sunset dimming, date-based themes
+- Onset and key detection for audio
+- MQTT / Home Assistant integration, OpenAPI spec
+- Named presets, multiple playlists, import/export
+- Keyboard shortcuts, undo for playlist edits
+- Multi-controller sync, Art-Net / sACN output
+- Basic auth for the web UI

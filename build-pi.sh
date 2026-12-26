@@ -4,13 +4,15 @@ set -euo pipefail
 TARGET="aarch64-unknown-linux-gnu"
 DEPLOY=""
 FEATURES="hardware"
+EXTRA_FEATURES=""
 APP_ARGS=()
 
 usage() {
-    echo "Usage: $0 [--target <triple>] [--no-hardware] [--deploy user@host] [-- <app flags>]"
+    echo "Usage: $0 [--target <triple>] [--no-hardware] [--features <list>] [--deploy user@host] [-- <app flags>]"
     echo ""
     echo "  --target <triple>    Rust target triple (default: aarch64-unknown-linux-gnu)"
     echo "  --no-hardware        Build without the hardware feature (NullPixels)"
+    echo "  --features <list>    Extra Cargo features, comma-separated (e.g. audio)"
     echo "  --deploy user@host   SCP the binary to the Pi after building"
     echo "  -- <app flags>       Flags passed through to the binary (see below)"
     echo ""
@@ -34,12 +36,17 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --target)      TARGET="$2"; shift 2 ;;
         --no-hardware) FEATURES=""; shift ;;
+        --features)    EXTRA_FEATURES="$2"; shift 2 ;;
         --deploy)      DEPLOY="$2"; shift 2 ;;
         -h|--help)     usage ;;
         --)            shift; APP_ARGS=("$@"); break ;;
         *)             echo "Unknown option: $1"; usage ;;
     esac
 done
+
+if [[ -n "$EXTRA_FEATURES" ]]; then
+    FEATURES="${FEATURES:+${FEATURES},}${EXTRA_FEATURES}"
+fi
 
 BINARY="target/${TARGET}/release/led-controller"
 
