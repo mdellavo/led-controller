@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 enum EyeState {
     Holding,
@@ -54,8 +54,12 @@ impl HalloweenEyesEffect {
         for i in 0..self.eye_width {
             let left = self.eye_pos + i;
             let right = self.eye_pos + self.eye_width + self.eye_spacing + i;
-            if left < buffer.len() { buffer[left] = color; }
-            if right < buffer.len() { buffer[right] = color; }
+            if left < buffer.len() {
+                buffer[left] = color;
+            }
+            if right < buffer.len() {
+                buffer[right] = color;
+            }
         }
     }
 
@@ -70,7 +74,9 @@ impl HalloweenEyesEffect {
 }
 
 impl Effect for HalloweenEyesEffect {
-    fn name(&self) -> &'static str { "Halloween Eyes" }
+    fn name(&self) -> &'static str {
+        "Halloween Eyes"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();

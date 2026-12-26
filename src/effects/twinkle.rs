@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 pub struct TwinkleEffect {
     color: Color,
@@ -12,12 +12,19 @@ pub struct TwinkleEffect {
 
 impl TwinkleEffect {
     pub fn new(color: Color, count: usize, speed_ms: f32) -> Self {
-        Self { color, count, speed_ms, timer: 0.0 }
+        Self {
+            color,
+            count,
+            speed_ms,
+            timer: 0.0,
+        }
     }
 }
 
 impl Effect for TwinkleEffect {
-    fn name(&self) -> &'static str { "Twinkle" }
+    fn name(&self) -> &'static str {
+        "Twinkle"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;
@@ -45,12 +52,18 @@ pub struct RandomTwinkleEffect {
 
 impl RandomTwinkleEffect {
     pub fn new(count: usize, speed_ms: f32) -> Self {
-        Self { count, speed_ms, timer: 0.0 }
+        Self {
+            count,
+            speed_ms,
+            timer: 0.0,
+        }
     }
 }
 
 impl Effect for RandomTwinkleEffect {
-    fn name(&self) -> &'static str { "Random Twinkle" }
+    fn name(&self) -> &'static str {
+        "Random Twinkle"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;

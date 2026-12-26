@@ -1,6 +1,6 @@
-use std::time::Duration;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use std::time::Duration;
 
 pub struct TheatreChaseEffect {
     color: Color,
@@ -11,7 +11,12 @@ pub struct TheatreChaseEffect {
 
 impl TheatreChaseEffect {
     pub fn new(color: Color, speed_ms: f32) -> Self {
-        Self { color, speed_ms, phase: 0, timer: 0.0 }
+        Self {
+            color,
+            speed_ms,
+            phase: 0,
+            timer: 0.0,
+        }
     }
 }
 
@@ -29,7 +34,9 @@ fn colorwheel(pos: u8) -> Color {
 }
 
 impl Effect for TheatreChaseEffect {
-    fn name(&self) -> &'static str { "Theatre Chase" }
+    fn name(&self) -> &'static str {
+        "Theatre Chase"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;
@@ -60,12 +67,19 @@ pub struct TheatreChaseRainbowEffect {
 
 impl TheatreChaseRainbowEffect {
     pub fn new(speed_ms: f32) -> Self {
-        Self { speed_ms, phase: 0, hue_offset: 0, timer: 0.0 }
+        Self {
+            speed_ms,
+            phase: 0,
+            hue_offset: 0,
+            timer: 0.0,
+        }
     }
 }
 
 impl Effect for TheatreChaseRainbowEffect {
-    fn name(&self) -> &'static str { "Theatre Chase Rainbow" }
+    fn name(&self) -> &'static str {
+        "Theatre Chase Rainbow"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;
@@ -78,7 +92,8 @@ impl Effect for TheatreChaseRainbowEffect {
             }
             let mut i = self.phase;
             while i < n {
-                buffer[i] = colorwheel(((i as u16 * 256 / n as u16) as u8).wrapping_add(self.hue_offset));
+                buffer[i] =
+                    colorwheel(((i as u16 * 256 / n as u16) as u8).wrapping_add(self.hue_offset));
                 i += 3;
             }
             self.phase = (self.phase + 1) % 3;

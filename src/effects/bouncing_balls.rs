@@ -1,6 +1,6 @@
-use std::time::Duration;
-use crate::effects::{Effect, Buffer, plot};
+use crate::effects::{plot, Buffer, Effect};
 use crate::pixels::Color;
+use std::time::Duration;
 
 const DEFAULT_COLORS: &[Color] = &[
     [255, 0, 0],
@@ -47,7 +47,9 @@ impl BouncingBallsEffect {
 }
 
 impl Effect for BouncingBallsEffect {
-    fn name(&self) -> &'static str { "Bouncing Balls" }
+    fn name(&self) -> &'static str {
+        "Bouncing Balls"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();

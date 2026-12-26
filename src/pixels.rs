@@ -26,7 +26,10 @@ impl ColorOrder {
                 'r' => 0,
                 'g' => 1,
                 'b' => 2,
-                _ => anyhow::bail!("invalid character '{}' in color order — use r, g, b only", ch),
+                _ => anyhow::bail!(
+                    "invalid character '{}' in color order — use r, g, b only",
+                    ch
+                ),
             };
         }
         Ok(Self(indices))
@@ -34,18 +37,28 @@ impl ColorOrder {
 
     #[inline]
     pub fn apply(self, color: Color) -> Color {
-        [color[self.0[0] as usize], color[self.0[1] as usize], color[self.0[2] as usize]]
+        [
+            color[self.0[0] as usize],
+            color[self.0[1] as usize],
+            color[self.0[2] as usize],
+        ]
     }
 }
 
 impl Default for ColorOrder {
-    fn default() -> Self { Self([0, 1, 2]) }
+    fn default() -> Self {
+        Self([0, 1, 2])
+    }
 }
 
 impl std::fmt::Display for ColorOrder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let names = ['r', 'g', 'b'];
-        write!(f, "{}{}{}", names[self.0[0] as usize], names[self.0[1] as usize], names[self.0[2] as usize])
+        write!(
+            f,
+            "{}{}{}",
+            names[self.0[0] as usize], names[self.0[1] as usize], names[self.0[2] as usize]
+        )
     }
 }
 
@@ -71,7 +84,10 @@ pub struct NullPixels {
 
 impl NullPixels {
     pub fn new(count: usize) -> Self {
-        Self { count, buffer: vec![[0, 0, 0]; count] }
+        Self {
+            count,
+            buffer: vec![[0, 0, 0]; count],
+        }
     }
 }
 
@@ -79,9 +95,14 @@ impl PixelStrip for NullPixels {
     fn set(&mut self, index: usize, color: Color) {
         self.buffer[index] = color;
     }
-    fn len(&self) -> usize { self.count }
+    fn len(&self) -> usize {
+        self.count
+    }
     fn show(&mut self) {
-        let preview: Vec<String> = self.buffer.iter().take(6)
+        let preview: Vec<String> = self
+            .buffer
+            .iter()
+            .take(6)
             .map(|[r, g, b]| format!("#{:02x}{:02x}{:02x}", r, g, b))
             .collect();
         tracing::debug!(pixels = self.count, preview = %preview.join(" "), "show");
@@ -91,7 +112,7 @@ impl PixelStrip for NullPixels {
 #[cfg(feature = "hardware")]
 pub mod hardware {
     use super::*;
-    use rs_ws281x::{ControllerBuilder, ChannelBuilder, StripType};
+    use rs_ws281x::{ChannelBuilder, ControllerBuilder, StripType};
 
     pub struct NeoPixelStrip {
         controller: rs_ws281x::Controller,
@@ -126,7 +147,9 @@ pub mod hardware {
             let leds = self.controller.leds_mut(0);
             leds[index] = [color[0], color[1], color[2], 0];
         }
-        fn len(&self) -> usize { self.count }
+        fn len(&self) -> usize {
+            self.count
+        }
         fn show(&mut self) {
             self.controller.render().ok();
         }

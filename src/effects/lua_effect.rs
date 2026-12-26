@@ -1,4 +1,7 @@
-use std::sync::{Arc, RwLock, atomic::{AtomicU64, Ordering}};
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc, RwLock,
+};
 use std::time::{Duration, SystemTime};
 
 use mlua::prelude::*;
@@ -61,9 +64,8 @@ impl LuaUserData for LuaBuf {
                     this.pixels[lo][c] = (this.pixels[lo][c] as f32
                         + col[c] as f32 * alpha * (1.0 - frac))
                         .min(255.0) as u8;
-                    this.pixels[hi][c] = (this.pixels[hi][c] as f32
-                        + col[c] as f32 * alpha * frac)
-                        .min(255.0) as u8;
+                    this.pixels[hi][c] =
+                        (this.pixels[hi][c] as f32 + col[c] as f32 * alpha * frac).min(255.0) as u8;
                 }
                 Ok(())
             },
@@ -116,7 +118,9 @@ impl LuaEffect {
         let _ = lua.globals().set("NUM_PIXELS", num_pixels);
 
         // Create the buffer userdata and store it as the global `buffer`.
-        match lua.create_userdata(LuaBuf { pixels: vec![[0; 3]; num_pixels] }) {
+        match lua.create_userdata(LuaBuf {
+            pixels: vec![[0; 3]; num_pixels],
+        }) {
             Ok(ud) => {
                 let _ = lua.globals().set("buffer", ud);
             }
@@ -130,7 +134,13 @@ impl LuaEffect {
             }
         }
 
-        Self { name, lua, palette, palette_cycle_ms, audio }
+        Self {
+            name,
+            lua,
+            palette,
+            palette_cycle_ms,
+            audio,
+        }
     }
 
     /// Run the script in a throw-away VM to read its `name` and `description` globals.
@@ -159,9 +169,7 @@ impl Effect for LuaEffect {
         let dt = delta.as_secs_f32();
 
         // Snapshot palette once — used for both COLOR_R/G/B cycling and PALETTE table.
-        let palette_snap: Vec<[u8; 3]> = self.palette.read()
-            .map(|g| g.clone())
-            .unwrap_or_default();
+        let palette_snap: Vec<[u8; 3]> = self.palette.read().map(|g| g.clone()).unwrap_or_default();
 
         // Inject COLOR_R/G/B by walking the palette at the configured cycle rate.
         let [cr, cg, cb] = if palette_snap.is_empty() {
@@ -191,16 +199,34 @@ impl Effect for LuaEffect {
             }
             let _ = self.lua.globals().set("PALETTE", pal_table);
         }
-        let _ = self.lua.globals().set("PALETTE_SIZE", palette_snap.len() as u32);
+        let _ = self
+            .lua
+            .globals()
+            .set("PALETTE_SIZE", palette_snap.len() as u32);
 
         // Inject audio globals: AUDIO_AMP, AUDIO_BEAT, AUDIO_BASS, AUDIO_MID,
         // AUDIO_HIGH, AUDIO_SPECTRUM[16]. All values are 0.0 when no device is active.
-        let _ = self.lua.globals().set("AUDIO_AMP",  f32::from_bits(self.audio.amplitude.load(Ordering::Relaxed)));
-        let _ = self.lua.globals().set("AUDIO_BEAT", f32::from_bits(self.audio.beat.load(Ordering::Relaxed)));
-        let _ = self.lua.globals().set("AUDIO_BASS", f32::from_bits(self.audio.bass.load(Ordering::Relaxed)));
-        let _ = self.lua.globals().set("AUDIO_MID",  f32::from_bits(self.audio.mid.load(Ordering::Relaxed)));
-        let _ = self.lua.globals().set("AUDIO_HIGH", f32::from_bits(self.audio.high.load(Ordering::Relaxed)));
-        let _ = self.lua.globals().set("AUDIO_BPM",  self.audio.load_bpm());
+        let _ = self.lua.globals().set(
+            "AUDIO_AMP",
+            f32::from_bits(self.audio.amplitude.load(Ordering::Relaxed)),
+        );
+        let _ = self.lua.globals().set(
+            "AUDIO_BEAT",
+            f32::from_bits(self.audio.beat.load(Ordering::Relaxed)),
+        );
+        let _ = self.lua.globals().set(
+            "AUDIO_BASS",
+            f32::from_bits(self.audio.bass.load(Ordering::Relaxed)),
+        );
+        let _ = self.lua.globals().set(
+            "AUDIO_MID",
+            f32::from_bits(self.audio.mid.load(Ordering::Relaxed)),
+        );
+        let _ = self.lua.globals().set(
+            "AUDIO_HIGH",
+            f32::from_bits(self.audio.high.load(Ordering::Relaxed)),
+        );
+        let _ = self.lua.globals().set("AUDIO_BPM", self.audio.load_bpm());
         if let Ok(spectrum) = self.audio.spectrum.read() {
             if let Ok(table) = self.lua.create_table() {
                 for (i, &v) in spectrum.iter().enumerate() {

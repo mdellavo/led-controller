@@ -1,8 +1,8 @@
-use std::time::Duration;
-use std::collections::HashMap;
-use std::sync::{Arc, RwLock, atomic::AtomicU64};
 use crate::audio::AudioAnalysis;
 use crate::pixels::Color;
+use std::collections::HashMap;
+use std::sync::{atomic::AtomicU64, Arc, RwLock};
+use std::time::Duration;
 
 pub type Buffer = Vec<Color>;
 
@@ -24,7 +24,9 @@ pub fn blend_add(dst: &mut Color, src: Color, alpha: f32) {
 /// sources accumulate correctly in the same buffer.
 pub fn plot(buffer: &mut Buffer, pos: f32, color: Color, alpha: f32) {
     let n = buffer.len();
-    if n == 0 || pos < 0.0 || pos >= n as f32 { return; }
+    if n == 0 || pos < 0.0 || pos >= n as f32 {
+        return;
+    }
     let lo = pos.floor() as usize;
     let frac = pos.fract();
     blend_add(&mut buffer[lo], color, alpha * (1.0 - frac));
@@ -100,20 +102,20 @@ impl EffectRegistry {
 
 pub mod lua_effect;
 
-pub mod rainbow;
-pub mod fade;
+pub mod bouncing_balls;
 pub mod chase;
+pub mod cylon;
+pub mod fade;
+pub mod fire;
+pub mod halloween_eyes;
+pub mod meteor;
+pub mod rainbow;
+pub mod running_lights;
+pub mod snow_sparkle;
 pub mod sparkle;
 pub mod strobe;
-pub mod cylon;
-pub mod halloween_eyes;
-pub mod twinkle;
-pub mod snow_sparkle;
-pub mod running_lights;
 pub mod theatre_chase;
-pub mod fire;
-pub mod bouncing_balls;
-pub mod meteor;
+pub mod twinkle;
 
 /// Scan `dir` for `*.lua` files and register each as a `LuaEffect`.
 /// Silently skips the directory if it doesn't exist. Scripts that fail to
@@ -156,14 +158,20 @@ pub fn load_lua_effects(
             registry.set_description(static_name, desc);
         }
         registry.register(static_name, {
-            let src      = source.clone();
-            let pal      = Arc::clone(&palette);
+            let src = source.clone();
+            let pal = Arc::clone(&palette);
             let cycle_ms = Arc::clone(&palette_cycle_ms);
-            let aud      = Arc::clone(&audio);
-            move || Box::new(lua_effect::LuaEffect::new(
-                static_name, src.clone(), num_pixels,
-                Arc::clone(&pal), Arc::clone(&cycle_ms), Arc::clone(&aud),
-            ))
+            let aud = Arc::clone(&audio);
+            move || {
+                Box::new(lua_effect::LuaEffect::new(
+                    static_name,
+                    src.clone(),
+                    num_pixels,
+                    Arc::clone(&pal),
+                    Arc::clone(&cycle_ms),
+                    Arc::clone(&aud),
+                ))
+            }
         });
     }
 }
@@ -173,30 +181,77 @@ pub fn default_registry(num_pixels: usize) -> EffectRegistry {
 
     // Original effects
     r.register("Rainbow", || Box::new(rainbow::RainbowEffect::new()));
-    r.register("Random Fade", move || Box::new(fade::RandomFadeEffect::new(num_pixels)));
-    r.register("Chase", move || Box::new(chase::ChaseEffect::new(num_pixels)));
-    r.register("Sparkle", move || Box::new(sparkle::SparkleEffect::new(num_pixels)));
+    r.register("Random Fade", move || {
+        Box::new(fade::RandomFadeEffect::new(num_pixels))
+    });
+    r.register("Chase", move || {
+        Box::new(chase::ChaseEffect::new(num_pixels))
+    });
+    r.register("Sparkle", move || {
+        Box::new(sparkle::SparkleEffect::new(num_pixels))
+    });
 
     // Tweaking4all effects
-    r.register("Strobe", || Box::new(strobe::StrobeEffect::new([255, 255, 255], 10, 50.0, 1000.0)));
-    r.register("Cylon", || Box::new(cylon::CylonEffect::new([255, 0, 0], 4, 30.0)));
-    r.register("KITT", || Box::new(cylon::KITTEffect::new([255, 0, 0], 4, 30.0)));
-    r.register("Halloween Eyes", move || Box::new(halloween_eyes::HalloweenEyesEffect::new(
-        [255, 0, 0], 1, 4, 50, 20.0, 2000.0,
-    )));
-    r.register("Twinkle", || Box::new(twinkle::TwinkleEffect::new([255, 255, 255], 10, 100.0)));
-    r.register("Random Twinkle", || Box::new(twinkle::RandomTwinkleEffect::new(10, 100.0)));
-    r.register("Snow Sparkle", || Box::new(snow_sparkle::SnowSparkleEffect::new(
-        [20, 20, 20], [255, 255, 255], 20.0, 200.0,
-    )));
-    r.register("Running Lights", || Box::new(running_lights::RunningLightsEffect::new([255, 0, 0], 1.0)));
-    r.register("Theatre Chase", || Box::new(theatre_chase::TheatreChaseEffect::new([255, 255, 255], 100.0)));
-    r.register("Theatre Chase Rainbow", || Box::new(theatre_chase::TheatreChaseRainbowEffect::new(100.0)));
-    r.register("Fire", move || Box::new(fire::FireEffect::new(num_pixels, 55, 120, 15.0)));
-    r.register("Bouncing Balls", || Box::new(bouncing_balls::BouncingBallsEffect::new(vec![], 3)));
-    r.register("Meteor Rain", || Box::new(meteor::MeteorRainEffect::new(
-        [255, 255, 255], 10, 64, true, 30.0,
-    )));
+    r.register("Strobe", || {
+        Box::new(strobe::StrobeEffect::new([255, 255, 255], 10, 50.0, 1000.0))
+    });
+    r.register("Cylon", || {
+        Box::new(cylon::CylonEffect::new([255, 0, 0], 4, 30.0))
+    });
+    r.register("KITT", || {
+        Box::new(cylon::KITTEffect::new([255, 0, 0], 4, 30.0))
+    });
+    r.register("Halloween Eyes", move || {
+        Box::new(halloween_eyes::HalloweenEyesEffect::new(
+            [255, 0, 0],
+            1,
+            4,
+            50,
+            20.0,
+            2000.0,
+        ))
+    });
+    r.register("Twinkle", || {
+        Box::new(twinkle::TwinkleEffect::new([255, 255, 255], 10, 100.0))
+    });
+    r.register("Random Twinkle", || {
+        Box::new(twinkle::RandomTwinkleEffect::new(10, 100.0))
+    });
+    r.register("Snow Sparkle", || {
+        Box::new(snow_sparkle::SnowSparkleEffect::new(
+            [20, 20, 20],
+            [255, 255, 255],
+            20.0,
+            200.0,
+        ))
+    });
+    r.register("Running Lights", || {
+        Box::new(running_lights::RunningLightsEffect::new([255, 0, 0], 1.0))
+    });
+    r.register("Theatre Chase", || {
+        Box::new(theatre_chase::TheatreChaseEffect::new(
+            [255, 255, 255],
+            100.0,
+        ))
+    });
+    r.register("Theatre Chase Rainbow", || {
+        Box::new(theatre_chase::TheatreChaseRainbowEffect::new(100.0))
+    });
+    r.register("Fire", move || {
+        Box::new(fire::FireEffect::new(num_pixels, 55, 120, 15.0))
+    });
+    r.register("Bouncing Balls", || {
+        Box::new(bouncing_balls::BouncingBallsEffect::new(vec![], 3))
+    });
+    r.register("Meteor Rain", || {
+        Box::new(meteor::MeteorRainEffect::new(
+            [255, 255, 255],
+            10,
+            64,
+            true,
+            30.0,
+        ))
+    });
 
     r
 }

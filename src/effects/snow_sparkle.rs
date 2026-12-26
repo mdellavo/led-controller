@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 enum SnowState {
     Sparkling { pos: usize, timer: f32 },
@@ -17,7 +17,12 @@ pub struct SnowSparkleEffect {
 }
 
 impl SnowSparkleEffect {
-    pub fn new(bg_color: Color, sparkle_color: Color, sparkle_delay_ms: f32, speed_ms: f32) -> Self {
+    pub fn new(
+        bg_color: Color,
+        sparkle_color: Color,
+        sparkle_delay_ms: f32,
+        speed_ms: f32,
+    ) -> Self {
         Self {
             bg_color,
             sparkle_color,
@@ -29,7 +34,9 @@ impl SnowSparkleEffect {
 }
 
 impl Effect for SnowSparkleEffect {
-    fn name(&self) -> &'static str { "Snow Sparkle" }
+    fn name(&self) -> &'static str {
+        "Snow Sparkle"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();
@@ -46,16 +53,24 @@ impl Effect for SnowSparkleEffect {
                 buffer[pos] = self.sparkle_color;
                 let new_timer = timer + dt_ms;
                 if new_timer >= self.sparkle_delay_ms {
-                    SnowState::Waiting { timer: new_timer - self.sparkle_delay_ms }
+                    SnowState::Waiting {
+                        timer: new_timer - self.sparkle_delay_ms,
+                    }
                 } else {
-                    SnowState::Sparkling { pos, timer: new_timer }
+                    SnowState::Sparkling {
+                        pos,
+                        timer: new_timer,
+                    }
                 }
             }
             SnowState::Waiting { timer } => {
                 let new_timer = timer + dt_ms;
                 if new_timer >= self.speed_ms {
                     let pos = rng.gen_range(0..n);
-                    SnowState::Sparkling { pos, timer: new_timer - self.speed_ms }
+                    SnowState::Sparkling {
+                        pos,
+                        timer: new_timer - self.speed_ms,
+                    }
                 } else {
                     SnowState::Waiting { timer: new_timer }
                 }

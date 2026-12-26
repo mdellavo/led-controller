@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 pub struct ChaseEffect {
     position: f32,
@@ -27,10 +27,13 @@ impl ChaseEffect {
 }
 
 impl Effect for ChaseEffect {
-    fn name(&self) -> &'static str { "Chase" }
+    fn name(&self) -> &'static str {
+        "Chase"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
-        let new_position = (self.position + self.speed * delta.as_secs_f32()) % self.num_pixels as f32;
+        let new_position =
+            (self.position + self.speed * delta.as_secs_f32()) % self.num_pixels as f32;
 
         // detect wrap-around and pick a new color
         if new_position < self.prev_position {

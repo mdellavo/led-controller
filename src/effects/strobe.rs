@@ -1,6 +1,6 @@
-use std::time::Duration;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use std::time::Duration;
 
 enum StrobeState {
     FlashOn,
@@ -33,7 +33,9 @@ impl StrobeEffect {
 }
 
 impl Effect for StrobeEffect {
-    fn name(&self) -> &'static str { "Strobe" }
+    fn name(&self) -> &'static str {
+        "Strobe"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;

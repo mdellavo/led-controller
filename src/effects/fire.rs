@@ -1,6 +1,6 @@
-use std::time::Duration;
+use crate::effects::{Buffer, Effect};
 use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use std::time::Duration;
 
 pub struct FireEffect {
     cooling: u8,
@@ -36,7 +36,9 @@ impl FireEffect {
 }
 
 impl Effect for FireEffect {
-    fn name(&self) -> &'static str { "Fire" }
+    fn name(&self) -> &'static str {
+        "Fire"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.timer += delta.as_secs_f32() * 1000.0;
@@ -61,10 +63,9 @@ impl Effect for FireEffect {
 
         // Step 2: diffuse heat upward (from top down so we don't double-count)
         for i in (2..n).rev() {
-            self.heat[i] = ((self.heat[i] as u16
-                + self.heat[i - 1] as u16
-                + self.heat[i - 2] as u16)
-                / 3) as u8;
+            self.heat[i] =
+                ((self.heat[i] as u16 + self.heat[i - 1] as u16 + self.heat[i - 2] as u16) / 3)
+                    as u8;
         }
 
         // Step 3: randomly ignite sparks near the bottom
