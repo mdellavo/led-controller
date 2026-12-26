@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Controller: browser control for WS2812B strips on a Raspberry Pi</title>
+<meta name="description" content="A Rust web server for WS2812B / NeoPixel LED strips on a Raspberry Pi, with 96 Lua effects, crossfades, playlists and audio-reactive input.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%230f0f13'/%3E%3Ccircle cx='116' cy='256' r='40' fill='%23ff5566'/%3E%3Ccircle cx='256' cy='256' r='40' fill='%2344d68a'/%3E%3Ccircle cx='396' cy='256' r='40' fill='%237c6aff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --text: #1b1b22;
+    --muted: #5b5b6b;
+    --border: #e4e4ec;
+    --accent: #5b47e0;
+    --code-bg: #f3f3f8;
+    --radius: 12px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--bg);
+  }
+  a { color: var(--accent); }
+  .wrap { width: min(100% - 2.5rem, 64rem); margin-inline: auto; }
+  header { padding-block: clamp(3rem, 8vw, 5.5rem) 2.5rem; text-align: center; }
+  header svg { width: clamp(4.5rem, 12vw, 6rem); height: auto; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: 1rem 0 0.5rem; letter-spacing: -0.02em; }
+  .pitch { font-size: clamp(1.05rem, 2.4vw, 1.3rem); color: var(--muted); max-width: 40rem; margin: 0 auto 1.75rem; }
+  .strip { display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 2rem; }
+  .strip span {
+    width: 0.9rem; height: 0.9rem; border-radius: 50%;
+    background: hsl(calc(var(--i) * 30) 85% 58%);
+    animation: pulse 2.4s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.15s);
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .strip span { animation: none; opacity: 1; } }
+  .button {
+    display: inline-block; padding: 0.7rem 1.4rem; border-radius: 999px;
+    background: var(--accent); color: #fff; text-decoration: none; font-weight: 600;
+  }
+  .button:hover, .button:focus-visible { background: #4836c4; }
+  section { padding-block: 2.5rem; border-top: 1px solid var(--border); }
+  h2 { font-size: 1.5rem; margin: 0 0 1rem; letter-spacing: -0.01em; }
+  h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+  p { margin: 0 0 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  ul { padding-left: 1.2rem; margin: 0 0 1rem; }
+  li { margin-bottom: 0.3rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; overflow-x: auto; margin: 0 0 1rem; }
+  pre code { background: none; padding: 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.5rem 2rem; }
+  footer { padding-block: 2rem 3rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; text-align: center; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <svg viewBox="0 0 512 512" role="img" aria-label="LED Controller icon">
+    <rect width="512" height="512" rx="80" fill="#0f0f13"/>
+    <rect x="56" y="220" width="400" height="72" rx="14" fill="#1a1a22"/>
+    <circle cx="116" cy="256" r="26" fill="#ff5566"/>
+    <circle cx="196" cy="256" r="26" fill="#ffaa44"/>
+    <circle cx="256" cy="256" r="26" fill="#44d68a"/>
+    <circle cx="316" cy="256" r="26" fill="#7c6aff"/>
+    <circle cx="396" cy="256" r="26" fill="#ff5566"/>
+  </svg>
+  <h1>LED Controller</h1>
+  <p class="pitch">A Rust web server for WS2812B / NeoPixel strips on a Raspberry Pi. Pick from 96 Lua effects, crossfade between them, and control everything from your phone.</p>
+  <div class="strip" aria-hidden="true">
+    <span style="--i:0"></span><span style="--i:1"></span><span style="--i:2"></span><span style="--i:3"></span><span style="--i:4"></span><span style="--i:5"></span><span style="--i:6"></span><span style="--i:7"></span><span style="--i:8"></span><span style="--i:9"></span><span style="--i:10"></span><span style="--i:11"></span>
+  </div>
+  <a class="button" href="https://github.com/mdellavo/led-controller">View on GitHub</a>
+</header>
+
+<main>
+  <section class="wrap">
+    <h2>What it does</h2>
+    <p>LED Controller runs on the Pi and drives the strip at 60 fps. A web control panel, which you can install as a PWA, lets you start and stop effects, build a playlist, and tune speed, brightness, palette and hardware settings live. Effects are Lua scripts in <code>effects/</code> and are loaded at startup, so adding one needs no recompiling. Settings are saved to <code>led-state.json</code> and restored on restart.</p>
+  </section>
+
+  <section class="wrap">
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h3>96 Lua effects</h3><p>From fire, plasma and aurora to physics, cellular automata and audio-reactive effects. Drop a <code>.lua</code> file in <code>effects/</code> to add one.</p></div>
+      <div class="card"><h3>Smooth transitions</h3><p>Fade in, fade out and crossfade, each with its own duration. Playlists auto-advance after a set time.</p></div>
+      <div class="card"><h3>Layers and segments</h3><p>Blend extra effects on top (add, mix, screen, multiply), or split the strip into zones with their own effect and color.</p></div>
+      <div class="card"><h3>Audio reactive</h3><p>Optional audio input with amplitude, beat, 16-band spectrum, BPM detection, tap tempo and per-band EQ, all exposed to Lua.</p></div>
+      <div class="card"><h3>Browser preview</h3><p>A simulated strip in the UI shows the live output, so you can write effects without hardware.</p></div>
+      <div class="card"><h3>Simple API</h3><p>JSON commands over <code>POST /api/command</code>, with state pushed over a WebSocket.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap two">
+    <div>
+      <h2>Hardware</h2>
+      <ul>
+        <li>Raspberry Pi with GPIO</li>
+        <li>WS2812B / NeoPixel LED strip, data on GPIO 18 by default</li>
+        <li>3.3&nbsp;V to 5&nbsp;V level shifter</li>
+        <li>5&nbsp;V power supply for the strip, ground shared with the Pi</li>
+        <li>Optional: a USB microphone or other input device for audio effects</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Quick start</h2>
+      <p>Try it on your computer first. Without hardware, output goes to the browser preview:</p>
+      <pre><code>git clone https://github.com/mdellavo/led-controller
+cd led-controller
+cargo run
+# open http://localhost:3000</code></pre>
+      <p>Cross-compile and deploy to a Pi with <a href="https://github.com/cross-rs/cross"><code>cross</code></a> and Docker:</p>
+      <pre><code>./build-pi.sh --deploy pi@raspberrypi.local
+scp -r effects pi@raspberrypi.local:~/
+ssh pi@raspberrypi.local 'sudo ~/led-controller'</code></pre>
+      <p>See the <a href="https://github.com/mdellavo/led-controller#readme">README</a> for wiring, flags and the Lua API.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <a href="https://github.com/mdellavo/led-controller">github.com/mdellavo/led-controller</a>
+</footer>
+</body>
+</html>
