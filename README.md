@@ -502,7 +502,7 @@ Cross.toml               cross container setup (ALSA headers for `audio`)
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). It is generated from git history by `scripts/changelog.sh` and regenerated automatically on every push to `main`; don't edit it by hand.
+See [CHANGELOG.md](CHANGELOG.md). It is maintained by hand.
 
 ## Ideas
 
