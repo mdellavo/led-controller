@@ -37,9 +37,7 @@ impl LuaUserData for LuaBuf {
 
         // clear() — fill all pixels black
         methods.add_method_mut("clear", |_, this, ()| {
-            for p in &mut this.pixels {
-                *p = [0; 3];
-            }
+            this.pixels.fill([0; 3]);
             Ok(())
         });
 

@@ -544,6 +544,7 @@ fn save_state(shared: &Arc<Mutex<SharedState>>, path: &Option<std::path::PathBuf
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_loop(
     mut pixels: Box<dyn PixelStrip>,
     mut registry: EffectRegistry,
