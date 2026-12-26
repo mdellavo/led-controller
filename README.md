@@ -515,3 +515,7 @@ See [CHANGELOG.md](CHANGELOG.md). It is maintained by hand.
 - Keyboard shortcuts, undo for playlist edits
 - Multi-controller sync, Art-Net / sACN output
 - Basic auth for the web UI
+
+## License
+
+Licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).

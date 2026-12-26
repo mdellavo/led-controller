@@ -8,6 +8,7 @@ Notable changes by date. Add an entry under the date when you make a notable cha
 - Added AGENTS.md, this changelog and a GitHub Pages landing page in `docs/`
 - Added a `--features` flag to `build-pi.sh`, so `./build-pi.sh --features audio` works as documented
 - Added `led-state.json` to `.gitignore`
+- Licensed the project under the GNU General Public License v3.0 or later
 
 ## 2026-12-02
 
