@@ -4,6 +4,10 @@ Notable changes by date. Add an entry under the date when you make a notable cha
 
 ## 2026-12-26
 
+- Added CI that checks formatting, builds, tests and runs clippy, including the `audio` feature on Linux
+- Added Dependabot for weekly grouped Cargo and GitHub Actions updates
+- Fixed clippy warnings, formatted the code with `cargo fmt` and removed the unused `tower-http` dependency
+- Updated `serde_json`, `tokio`, `anyhow`, `rustix` and `pin-project-lite` to fix security advisories
 - Refreshed the README to cover favorites, composite layers, segments and their API actions
 - Added AGENTS.md, this changelog and a GitHub Pages landing page in `docs/`
 - Added a `--features` flag to `build-pi.sh`, so `./build-pi.sh --features audio` works as documented

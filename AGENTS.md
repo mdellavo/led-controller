@@ -26,13 +26,14 @@ cargo build                          # dev build, NullPixels, no audio
 cargo run                            # http://localhost:3000
 RUST_LOG=led_controller=debug cargo run
 cargo test                           # builds; there are currently no tests
-cargo clippy                         # a few existing warnings
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
 ./build-pi.sh [--features audio]     # cross build for the Pi; needs `cross` + Docker
 ```
 
 - `--features hardware` only builds/works on the Pi (or via `cross`).
 - `--features audio` needs ALSA headers on Linux; it currently fails to build on recent macOS (coreaudio-sys bindgen error), so test audio changes on Linux/Pi.
-- `cargo fmt --check` is not clean on the existing code. Don't reformat whole files in unrelated changes.
+- CI (`.github/workflows/ci.yml`, Ubuntu) runs fmt check, build, test, clippy with `-D warnings`, and the build and clippy steps again with `--features audio` on every PR and push to `main`. Dependabot opens weekly grouped updates for Cargo and Actions.
 
 ## Conventions
 
@@ -43,7 +44,7 @@ cargo clippy                         # a few existing warnings
 
 ## Verifying a change
 
-1. `cargo build` and `cargo clippy` with no new warnings.
+1. `cargo fmt`, then `cargo build`, `cargo test` and `cargo clippy --all-targets -- -D warnings` pass; CI must be green.
 2. `cargo run -- --port 3001 --state-file /tmp/led-state.json`, open the UI, check the strip preview, and `curl localhost:3001/api/state`.
 3. For hardware or audio changes, say they were not tested on a Pi unless they were.
 
