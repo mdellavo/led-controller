@@ -2,6 +2,12 @@
 
 Notable changes by date. Add an entry under the date when you make a notable change.
 
+## 2026-12-28
+
+- Upgraded axum to 0.8, rand to 0.10 and cpal to 0.18, with the code changes they need
+- Added tests that check every HTTP route responds
+- Fixed the `audio` feature failing to build on macOS by moving to cpal 0.18
+
 ## 2026-12-26
 
 - Added CI that checks formatting, builds, tests and runs clippy, including the `audio` feature on Linux

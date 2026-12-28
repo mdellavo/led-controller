@@ -1,6 +1,6 @@
 use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 pub struct ChaseEffect {
@@ -14,7 +14,7 @@ pub struct ChaseEffect {
 
 impl ChaseEffect {
     pub fn new(num_pixels: usize) -> Self {
-        let color = rand::thread_rng().gen::<[u8; 3]>();
+        let color = rand::rng().random::<[u8; 3]>();
         Self {
             position: 0.0,
             prev_position: 0.0,
@@ -37,7 +37,7 @@ impl Effect for ChaseEffect {
 
         // detect wrap-around and pick a new color
         if new_position < self.prev_position {
-            self.color = rand::thread_rng().gen::<[u8; 3]>();
+            self.color = rand::rng().random::<[u8; 3]>();
         }
 
         self.prev_position = self.position;

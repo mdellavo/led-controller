@@ -1,6 +1,6 @@
 use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 enum SnowState {
@@ -46,7 +46,7 @@ impl Effect for SnowSparkleEffect {
             *pixel = self.bg_color;
         }
 
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         self.state = match self.state {
             SnowState::Sparkling { pos, timer } => {
@@ -66,7 +66,7 @@ impl Effect for SnowSparkleEffect {
             SnowState::Waiting { timer } => {
                 let new_timer = timer + dt_ms;
                 if new_timer >= self.speed_ms {
-                    let pos = rng.gen_range(0..n);
+                    let pos = rng.random_range(0..n);
                     SnowState::Sparkling {
                         pos,
                         timer: new_timer - self.speed_ms,

@@ -1,6 +1,6 @@
 use crate::effects::{fade_buffer, plot, Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 pub struct MeteorRainEffect {
@@ -45,13 +45,13 @@ impl Effect for MeteorRainEffect {
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();
         let dt = delta.as_secs_f32();
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         // Trail decay — delta-time correct.
         if self.random_decay {
             let factor = self.decay_per_second.powf(dt);
             for pixel in buffer.iter_mut() {
-                if rng.gen_bool(0.5) {
+                if rng.random_bool(0.5) {
                     *pixel = pixel.map(|c| (c as f32 * factor) as u8);
                 }
             }

@@ -25,14 +25,15 @@ A Rust (edition 2021) web server that drives a WS2812B LED strip on a Raspberry 
 cargo build                          # dev build, NullPixels, no audio
 cargo run                            # http://localhost:3000
 RUST_LOG=led_controller=debug cargo run
-cargo test                           # builds; there are currently no tests
+cargo test                           # HTTP route tests in src/main.rs
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ./build-pi.sh [--features audio]     # cross build for the Pi; needs `cross` + Docker
 ```
 
 - `--features hardware` only builds/works on the Pi (or via `cross`).
-- `--features audio` needs ALSA headers on Linux; it currently fails to build on recent macOS (coreaudio-sys bindgen error), so test audio changes on Linux/Pi.
+- `--features audio` needs ALSA headers (`libasound2-dev`) on Linux and also builds on macOS. Device names differ by platform: ALSA PCM ids on Linux, display names elsewhere (see `device_id_string` in `src/audio.rs`).
+- When adding or changing a route in `build_router` (`src/main.rs`), update the route tests there. Axum 0.8 path parameters use `/{param}`, not `/:param`.
 - CI (`.github/workflows/ci.yml`, Ubuntu) runs fmt check, build, test, clippy with `-D warnings`, and the build and clippy steps again with `--features audio` on every PR and push to `main`. Dependabot opens weekly grouped updates for Cargo and Actions.
 
 ## Conventions

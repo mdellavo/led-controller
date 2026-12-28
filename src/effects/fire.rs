@@ -1,5 +1,5 @@
 use crate::effects::{Buffer, Effect};
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 pub struct FireEffect {
@@ -52,12 +52,12 @@ impl Effect for FireEffect {
         self.timer -= self.speed_ms;
 
         let n = self.heat.len();
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         // Step 1: cool down every cell
         let cool_max = ((self.cooling as usize * 10) / n + 2) as u8;
         for cell in self.heat.iter_mut() {
-            let cool = rng.gen_range(0..=cool_max);
+            let cool = rng.random_range(0..=cool_max);
             *cell = cell.saturating_sub(cool);
         }
 
@@ -69,9 +69,9 @@ impl Effect for FireEffect {
         }
 
         // Step 3: randomly ignite sparks near the bottom
-        if rng.gen_range(0u8..=255) < self.sparking {
-            let y = rng.gen_range(0..7.min(n));
-            self.heat[y] = self.heat[y].saturating_add(rng.gen_range(160..=255));
+        if rng.random_range(0u8..=255) < self.sparking {
+            let y = rng.random_range(0..7.min(n));
+            self.heat[y] = self.heat[y].saturating_add(rng.random_range(160..=255));
         }
 
         // Step 4: map heat to color and write to buffer

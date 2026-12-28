@@ -941,7 +941,7 @@ fn run_loop(
                 }
 
                 Command::Randomize => {
-                    let mut rng = rand::thread_rng();
+                    let mut rng = rand::rng();
                     playlist.shuffle(&mut rng);
                     playlist_index = 0;
                     if let Ok(mut s) = shared.lock() {
