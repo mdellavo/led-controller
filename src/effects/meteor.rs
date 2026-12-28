@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer, plot, fade_buffer};
+use crate::effects::{fade_buffer, plot, Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 pub struct MeteorRainEffect {
     color: Color,
@@ -38,7 +38,9 @@ impl MeteorRainEffect {
 }
 
 impl Effect for MeteorRainEffect {
-    fn name(&self) -> &'static str { "Meteor Rain" }
+    fn name(&self) -> &'static str {
+        "Meteor Rain"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();

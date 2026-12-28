@@ -1,6 +1,6 @@
-use std::time::Duration;
+use crate::effects::{Buffer, Effect};
 use rand::Rng;
-use crate::effects::{Effect, Buffer};
+use std::time::Duration;
 
 pub struct SparkleEffect {
     brightness: Vec<f32>,
@@ -19,7 +19,9 @@ impl SparkleEffect {
 }
 
 impl Effect for SparkleEffect {
-    fn name(&self) -> &'static str { "Sparkle" }
+    fn name(&self) -> &'static str {
+        "Sparkle"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let dt = delta.as_secs_f32();

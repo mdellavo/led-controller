@@ -1,5 +1,5 @@
+use crate::effects::{Buffer, Effect};
 use std::time::Duration;
-use crate::effects::{Effect, Buffer};
 
 pub struct RainbowEffect {
     hue: f32,
@@ -25,7 +25,9 @@ fn colorwheel(pos: u8) -> [u8; 3] {
 }
 
 impl Effect for RainbowEffect {
-    fn name(&self) -> &'static str { "Rainbow" }
+    fn name(&self) -> &'static str {
+        "Rainbow"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         self.hue = (self.hue + delta.as_secs_f32() * 50.0) % 256.0;

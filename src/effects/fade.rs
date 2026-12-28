@@ -1,7 +1,7 @@
-use std::time::Duration;
-use rand::Rng;
-use crate::effects::{Effect, Buffer, fade_buffer};
+use crate::effects::{fade_buffer, Buffer, Effect};
 use crate::pixels::Color;
+use rand::Rng;
+use std::time::Duration;
 
 struct Spark {
     index: usize,
@@ -29,7 +29,9 @@ impl RandomFadeEffect {
 }
 
 impl Effect for RandomFadeEffect {
-    fn name(&self) -> &'static str { "Random Fade" }
+    fn name(&self) -> &'static str {
+        "Random Fade"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let dt = delta.as_secs_f32();
@@ -56,7 +58,11 @@ impl Effect for RandomFadeEffect {
             }
             let t = spark.life / spark.max_life;
             // ramp up then ramp down
-            let brightness = if t < 0.3 { t / 0.3 } else { 1.0 - (t - 0.3) / 0.7 };
+            let brightness = if t < 0.3 {
+                t / 0.3
+            } else {
+                1.0 - (t - 0.3) / 0.7
+            };
             buffer[spark.index] = spark.color.map(|c| (c as f32 * brightness) as u8);
             true
         });

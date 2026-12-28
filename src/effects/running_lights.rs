@@ -1,7 +1,7 @@
-use std::time::Duration;
-use std::f32::consts::PI;
-use crate::effects::{Effect, Buffer};
+use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
+use std::f32::consts::PI;
+use std::time::Duration;
 
 pub struct RunningLightsEffect {
     color: Color,
@@ -11,12 +11,18 @@ pub struct RunningLightsEffect {
 
 impl RunningLightsEffect {
     pub fn new(color: Color, speed: f32) -> Self {
-        Self { color, speed, wave_pos: 0.0 }
+        Self {
+            color,
+            speed,
+            wave_pos: 0.0,
+        }
     }
 }
 
 impl Effect for RunningLightsEffect {
-    fn name(&self) -> &'static str { "Running Lights" }
+    fn name(&self) -> &'static str {
+        "Running Lights"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();

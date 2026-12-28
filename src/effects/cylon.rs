@@ -1,6 +1,6 @@
-use std::time::Duration;
-use crate::effects::{Effect, Buffer, plot, fade_buffer};
+use crate::effects::{fade_buffer, plot, Buffer, Effect};
 use crate::pixels::Color;
+use std::time::Duration;
 
 pub struct CylonEffect {
     color: Color,
@@ -12,7 +12,13 @@ pub struct CylonEffect {
 
 impl CylonEffect {
     pub fn new(color: Color, eye_size: usize, speed: f32) -> Self {
-        Self { color, eye_size, speed, position: 0.0, direction: 1.0 }
+        Self {
+            color,
+            eye_size,
+            speed,
+            position: 0.0,
+            direction: 1.0,
+        }
     }
 }
 
@@ -27,7 +33,9 @@ fn draw_eye(buffer: &mut Buffer, color: Color, center: f32, eye_size: usize) {
 }
 
 impl Effect for CylonEffect {
-    fn name(&self) -> &'static str { "Cylon" }
+    fn name(&self) -> &'static str {
+        "Cylon"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();
@@ -64,12 +72,20 @@ pub struct KITTEffect {
 
 impl KITTEffect {
     pub fn new(color: Color, eye_size: usize, speed: f32) -> Self {
-        Self { color, eye_size, speed, half_width: 0.0, expanding: true }
+        Self {
+            color,
+            eye_size,
+            speed,
+            half_width: 0.0,
+            expanding: true,
+        }
     }
 }
 
 impl Effect for KITTEffect {
-    fn name(&self) -> &'static str { "KITT" }
+    fn name(&self) -> &'static str {
+        "KITT"
+    }
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let n = buffer.len();

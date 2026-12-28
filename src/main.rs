@@ -1,21 +1,29 @@
-mod pixels;
-mod effects;
-mod runner;
 mod api;
 mod audio;
+mod effects;
+mod pixels;
+mod runner;
 
-use std::sync::{Arc, RwLock, atomic::{AtomicU64, Ordering}};
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc, RwLock,
+};
 
 use audio::AudioAnalysis;
 
-use axum::{routing::{get, post}, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
 use api::AppState;
 use effects::default_registry;
 use pixels::ColorOrder;
-use runner::{Runner, RunnerConfig, PersistentState, PixelFactory, RegistryFactory, SegmentEffectFactory};
+use runner::{
+    PersistentState, PixelFactory, RegistryFactory, Runner, RunnerConfig, SegmentEffectFactory,
+};
 
 #[derive(Parser)]
 #[command(about = "WS2812B LED strip controller with web interface")]
@@ -108,25 +116,47 @@ async fn main() -> anyhow::Result<()> {
     }
     let s = saved.as_ref();
 
-    let num_pixels   = args.pixels      .or_else(|| s.map(|s| s.num_pixels  )).unwrap_or(60);
-    let gpio_pin     = args.gpio_pin    .or_else(|| s.map(|s| s.gpio_pin    )).unwrap_or(18);
-    let fade_in_ms   = args.fade_in_ms  .or_else(|| s.map(|s| s.fade_in_ms  )).unwrap_or(3000);
-    let fade_out_ms  = args.fade_out_ms .or_else(|| s.map(|s| s.fade_out_ms )).unwrap_or(3000);
-    let crossfade_ms = args.crossfade_ms.or_else(|| s.map(|s| s.crossfade_ms)).unwrap_or(3000);
-    let effect_dur   = args.effect_duration_ms.or_else(|| s.map(|s| s.effect_duration_ms)).unwrap_or(0);
-    let speed        = args.speed          .or_else(|| s.map(|s| s.speed       )).unwrap_or(1.0);
-    let brightness   = args.brightness_scale.or_else(|| s.map(|s| s.brightness )).unwrap_or(1.0);
-    let gamma        = args.gamma          .or_else(|| s.map(|s| s.gamma        )).unwrap_or(2.2);
-    let color_order_str = args.color_order
+    let num_pixels = args
+        .pixels
+        .or_else(|| s.map(|s| s.num_pixels))
+        .unwrap_or(60);
+    let gpio_pin = args
+        .gpio_pin
+        .or_else(|| s.map(|s| s.gpio_pin))
+        .unwrap_or(18);
+    let fade_in_ms = args
+        .fade_in_ms
+        .or_else(|| s.map(|s| s.fade_in_ms))
+        .unwrap_or(3000);
+    let fade_out_ms = args
+        .fade_out_ms
+        .or_else(|| s.map(|s| s.fade_out_ms))
+        .unwrap_or(3000);
+    let crossfade_ms = args
+        .crossfade_ms
+        .or_else(|| s.map(|s| s.crossfade_ms))
+        .unwrap_or(3000);
+    let effect_dur = args
+        .effect_duration_ms
+        .or_else(|| s.map(|s| s.effect_duration_ms))
+        .unwrap_or(0);
+    let speed = args.speed.or_else(|| s.map(|s| s.speed)).unwrap_or(1.0);
+    let brightness = args
+        .brightness_scale
+        .or_else(|| s.map(|s| s.brightness))
+        .unwrap_or(1.0);
+    let gamma = args.gamma.or_else(|| s.map(|s| s.gamma)).unwrap_or(2.2);
+    let color_order_str = args
+        .color_order
         .clone()
         .or_else(|| s.map(|s| s.color_order.clone()))
         .unwrap_or_else(|| "rgb".to_string());
     let color_order = ColorOrder::parse(&color_order_str)?;
 
-    let initial_playlist       = s.map(|s| s.playlist.clone());
+    let initial_playlist = s.map(|s| s.playlist.clone());
     let initial_playlist_index = s.map(|s| s.playlist_index).unwrap_or(0);
-    let should_start           = s.map(|s| s.is_running).unwrap_or(true);
-    let palette_cycle_ms_val   = s.map(|s| s.palette_cycle_ms).unwrap_or(5000);
+    let should_start = s.map(|s| s.is_running).unwrap_or(true);
+    let palette_cycle_ms_val = s.map(|s| s.palette_cycle_ms).unwrap_or(5000);
     let palette_cycle_ms: Arc<AtomicU64> = Arc::new(AtomicU64::new(palette_cycle_ms_val));
 
     // 5 evenly-spaced hues starting from a random offset on the color wheel.
@@ -141,18 +171,21 @@ async fn main() -> anyhow::Result<()> {
     // -----------------------------------------------------------------------
 
     #[cfg(feature = "hardware")]
-    let pixel_factory: PixelFactory = Arc::new(|pin: i32, count: usize, brightness: u8| {
-        match pixels::hardware::NeoPixelStrip::new(pin, count, brightness) {
-            Ok(strip) => {
-                tracing::info!(pin, count, brightness, "hardware LED strip initialized");
-                Box::new(strip) as Box<dyn pixels::PixelStrip>
-            }
-            Err(e) => {
-                tracing::error!("hardware init failed: {e} — falling back to NullPixels");
-                Box::new(pixels::NullPixels::new(count))
-            }
-        }
-    });
+    let pixel_factory: PixelFactory =
+        Arc::new(
+            |pin: i32, count: usize, brightness: u8| match pixels::hardware::NeoPixelStrip::new(
+                pin, count, brightness,
+            ) {
+                Ok(strip) => {
+                    tracing::info!(pin, count, brightness, "hardware LED strip initialized");
+                    Box::new(strip) as Box<dyn pixels::PixelStrip>
+                }
+                Err(e) => {
+                    tracing::error!("hardware init failed: {e} — falling back to NullPixels");
+                    Box::new(pixels::NullPixels::new(count))
+                }
+            },
+        );
 
     #[cfg(not(feature = "hardware"))]
     let pixel_factory: PixelFactory = Arc::new(|_pin: i32, count: usize, _brightness: u8| {
@@ -166,21 +199,27 @@ async fn main() -> anyhow::Result<()> {
 
     let audio_analysis: Arc<AudioAnalysis> = Arc::new(AudioAnalysis::new());
     let audio_gain_val = s.map(|s| s.audio_gain).unwrap_or(1.0);
-    audio_analysis.gain.store(audio_gain_val.to_bits(), Ordering::Relaxed);
-    let band_gains = s.map(|s| s.audio_band_gains.clone()).unwrap_or_else(|| vec![1.0; 16]);
+    audio_analysis
+        .gain
+        .store(audio_gain_val.to_bits(), Ordering::Relaxed);
+    let band_gains = s
+        .map(|s| s.audio_band_gains.clone())
+        .unwrap_or_else(|| vec![1.0; 16]);
     for (i, &g) in band_gains.iter().enumerate().take(16) {
         audio_analysis.band_gains[i].store(g.to_bits(), Ordering::Relaxed);
     }
     let initial_audio_devices = audio::list_input_devices();
 
     let effects_dir = args.effects_dir.clone();
-    let palette_for_factory       = Arc::clone(&palette);
-    let audio_for_factory         = Arc::clone(&audio_analysis);
-    let cycle_ms_for_factory      = Arc::clone(&palette_cycle_ms);
+    let palette_for_factory = Arc::clone(&palette);
+    let audio_for_factory = Arc::clone(&audio_analysis);
+    let cycle_ms_for_factory = Arc::clone(&palette_cycle_ms);
     let registry_factory: RegistryFactory = Arc::new(move |n: usize| {
         let mut r = default_registry(n);
         effects::load_lua_effects(
-            &effects_dir, n, &mut r,
+            &effects_dir,
+            n,
+            &mut r,
             Arc::clone(&palette_for_factory),
             Arc::clone(&cycle_ms_for_factory),
             Arc::clone(&audio_for_factory),
@@ -190,11 +229,19 @@ async fn main() -> anyhow::Result<()> {
 
     let effects_dir_seg = args.effects_dir.clone();
     let audio_for_seg = Arc::clone(&audio_analysis);
-    let segment_effect_factory: SegmentEffectFactory = Arc::new(move |name: &str, n: usize, pal, cyc_ms| {
-        let mut r = default_registry(n);
-        effects::load_lua_effects(&effects_dir_seg, n, &mut r, pal, cyc_ms, Arc::clone(&audio_for_seg));
-        r.create(name)
-    });
+    let segment_effect_factory: SegmentEffectFactory =
+        Arc::new(move |name: &str, n: usize, pal, cyc_ms| {
+            let mut r = default_registry(n);
+            effects::load_lua_effects(
+                &effects_dir_seg,
+                n,
+                &mut r,
+                pal,
+                cyc_ms,
+                Arc::clone(&audio_for_seg),
+            );
+            r.create(name)
+        });
 
     // -----------------------------------------------------------------------
     // Initial pixel strip and registry
@@ -203,7 +250,9 @@ async fn main() -> anyhow::Result<()> {
     let pixels = pixel_factory(gpio_pin, num_pixels, args.brightness);
     let mut registry = default_registry(num_pixels);
     effects::load_lua_effects(
-        &args.effects_dir, num_pixels, &mut registry,
+        &args.effects_dir,
+        num_pixels,
+        &mut registry,
         Arc::clone(&palette),
         Arc::clone(&palette_cycle_ms),
         Arc::clone(&audio_analysis),
@@ -214,9 +263,14 @@ async fn main() -> anyhow::Result<()> {
     let initial_segments = s.map(|s| s.segments.clone()).unwrap_or_default();
 
     let config = RunnerConfig {
-        fade_in_ms, fade_out_ms, crossfade_ms,
+        fade_in_ms,
+        fade_out_ms,
+        crossfade_ms,
         effect_duration_ms: effect_dur,
-        speed, brightness, gamma, color_order,
+        speed,
+        brightness,
+        gamma,
+        color_order,
         gpio_pin,
         hw_brightness: args.brightness,
         initial_playlist,

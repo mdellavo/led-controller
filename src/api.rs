@@ -79,10 +79,7 @@ pub async fn sw_js() -> Response {
 // Route: GET /ws  — WebSocket push of SharedState on every change
 // --------------------------------------------------------------------------
 
-pub async fn ws_handler(
-    ws: WebSocketUpgrade,
-    State(app): State<AppState>,
-) -> impl IntoResponse {
+pub async fn ws_handler(ws: WebSocketUpgrade, State(app): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_ws(socket, app))
 }
 
@@ -169,9 +166,7 @@ pub async fn post_command(
         "stop" => Some(Command::Stop),
         "next" => Some(Command::Next),
         "randomize" => Some(Command::Randomize),
-        "select" => req
-            .effect
-            .map(Command::Select),
+        "select" => req.effect.map(Command::Select),
         "set_fade_in" => req.value_ms.map(Command::SetFadeInMs),
         "set_fade_out" => req.value_ms.map(Command::SetFadeOutMs),
         "set_crossfade" => req.value_ms.map(Command::SetCrossfadeMs),
@@ -184,33 +179,33 @@ pub async fn post_command(
             (Some(from), Some(to)) => Some(Command::MoveInPlaylist(from, to)),
             _ => None,
         },
-        "set_speed"       => req.value.map(Command::SetSpeed),
-        "set_brightness"  => req.value.map(Command::SetBrightness),
-        "set_gamma"       => req.value.map(Command::SetGamma),
+        "set_speed" => req.value.map(Command::SetSpeed),
+        "set_brightness" => req.value.map(Command::SetBrightness),
+        "set_gamma" => req.value.map(Command::SetGamma),
         "set_color_order" => req.effect.clone().map(Command::SetColorOrder),
-        "set_num_pixels"  => req.value_ms.map(|n| Command::SetNumPixels(n as usize)),
-        "set_gpio_pin"    => req.value_ms.map(|p| Command::SetGpioPin(p as i32)),
+        "set_num_pixels" => req.value_ms.map(|n| Command::SetNumPixels(n as usize)),
+        "set_gpio_pin" => req.value_ms.map(|p| Command::SetGpioPin(p as i32)),
         "set_palette" => req.palette.map(|colors| {
             Command::SetPalette(colors.into_iter().map(|c| [c.r, c.g, c.b]).collect())
         }),
         "set_palette_cycle_ms" => req.value_ms.map(Command::SetPaletteCycleMs),
-        "set_audio_device"   => Some(Command::SetAudioDevice(req.effect)),
+        "set_audio_device" => Some(Command::SetAudioDevice(req.effect)),
         "refresh_audio_devices" => Some(Command::RefreshAudioDevices),
-        "set_audio_gain"    => req.value.map(Command::SetAudioGain),
-        "tap_tempo"         => Some(Command::TapTempo),
-        "clear_tap_tempo"   => Some(Command::ClearTapTempo),
-        "set_band_gain"     => match (req.index, req.value) {
+        "set_audio_gain" => req.value.map(Command::SetAudioGain),
+        "tap_tempo" => Some(Command::TapTempo),
+        "clear_tap_tempo" => Some(Command::ClearTapTempo),
+        "set_band_gain" => match (req.index, req.value) {
             (Some(idx), Some(gain)) => Some(Command::SetBandGain(idx, gain)),
             _ => None,
         },
-        "toggle_favorite"   => req.effect.clone().map(Command::ToggleFavorite),
-        "add_composite_layer" => req.effect.clone().map(|name| Command::AddCompositeLayer(
-            crate::runner::CompositeLayer {
+        "toggle_favorite" => req.effect.clone().map(Command::ToggleFavorite),
+        "add_composite_layer" => req.effect.clone().map(|name| {
+            Command::AddCompositeLayer(crate::runner::CompositeLayer {
                 effect_name: name,
                 opacity: req.value.unwrap_or(1.0).clamp(0.0, 1.0),
                 blend_mode: req.blend_mode.clone().unwrap_or_else(|| "add".into()),
-            }
-        )),
+            })
+        }),
         "remove_composite_layer" => req.index.map(Command::RemoveCompositeLayer),
         "update_composite_layer" => req.index.map(|i| Command::UpdateCompositeLayer {
             index: i,
@@ -219,7 +214,7 @@ pub async fn post_command(
             effect_name: req.effect.clone(),
         }),
         "clear_composite_layers" => Some(Command::ClearCompositeLayers),
-        "add_segment"    => req.segment.clone().map(Command::AddSegment),
+        "add_segment" => req.segment.clone().map(Command::AddSegment),
         "remove_segment" => req.index.map(|id| Command::RemoveSegment(id as u32)),
         "update_segment" => req.segment.clone().map(Command::UpdateSegment),
         _ => None,
@@ -228,7 +223,13 @@ pub async fn post_command(
     match cmd {
         Some(cmd) => {
             app.runner.send(cmd);
-            (StatusCode::OK, Json(CommandResponse { ok: true, error: None }))
+            (
+                StatusCode::OK,
+                Json(CommandResponse {
+                    ok: true,
+                    error: None,
+                }),
+            )
         }
         None => (
             StatusCode::BAD_REQUEST,
