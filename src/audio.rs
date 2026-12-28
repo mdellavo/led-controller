@@ -276,10 +276,24 @@ mod capture {
         }
     }
 
+    /// Name used to list and select a device. On Linux this is the ALSA PCM id
+    /// (e.g. `hw:CARD=Device,DEV=0`), which is what cpal 0.15 `name()` returned and
+    /// what the UI parses for labels. Elsewhere it is the human-readable name.
+    fn device_id_string(d: &cpal::Device) -> Option<String> {
+        #[cfg(target_os = "linux")]
+        {
+            d.id().ok().map(|id| id.id().to_string())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            d.description().ok().map(|desc| desc.name().to_string())
+        }
+    }
+
     pub fn list_input_devices() -> Vec<String> {
         let host = cpal::default_host();
         match host.input_devices() {
-            Ok(it) => it.filter_map(|d| d.name().ok()).collect(),
+            Ok(it) => it.filter_map(|d| device_id_string(&d)).collect(),
             Err(_) => Vec::new(),
         }
     }
@@ -293,11 +307,11 @@ mod capture {
         let host = cpal::default_host();
         let device = host
             .input_devices()?
-            .find(|d| d.name().ok().as_deref() == Some(device_name))
+            .find(|d| device_id_string(d).as_deref() == Some(device_name))
             .ok_or_else(|| anyhow::anyhow!("audio device '{device_name}' not found"))?;
 
         let supported = device.default_input_config()?;
-        let sample_rate = supported.sample_rate().0 as f32;
+        let sample_rate = supported.sample_rate() as f32;
         let channels = supported.channels() as usize;
         let fmt = supported.sample_format();
         let stream_cfg = StreamConfig {
@@ -328,7 +342,7 @@ mod capture {
                     let r = StdArc::clone(&ring);
                     let ch = channels;
                     match device.build_input_stream(
-                        &stream_cfg,
+                        stream_cfg,
                         move |data: &[f32], _: &cpal::InputCallbackInfo| {
                             let mut rb = r.lock().unwrap();
                             for chunk in data.chunks(ch) {
@@ -352,7 +366,7 @@ mod capture {
                     let r = StdArc::clone(&ring);
                     let ch = channels;
                     match device.build_input_stream(
-                        &stream_cfg,
+                        stream_cfg,
                         move |data: &[i16], _: &cpal::InputCallbackInfo| {
                             let mut rb = r.lock().unwrap();
                             for chunk in data.chunks(ch) {

@@ -1,6 +1,6 @@
 use crate::effects::{fade_buffer, Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 struct Spark {
@@ -35,16 +35,16 @@ impl Effect for RandomFadeEffect {
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let dt = delta.as_secs_f32();
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         self.spawn_timer += dt;
         while self.spawn_timer >= self.spawn_interval {
             self.spawn_timer -= self.spawn_interval;
             self.sparks.push(Spark {
-                index: rng.gen_range(0..self.num_pixels),
-                color: [rng.gen(), rng.gen(), rng.gen()],
+                index: rng.random_range(0..self.num_pixels),
+                color: [rng.random(), rng.random(), rng.random()],
                 life: 0.0,
-                max_life: rng.gen_range(0.5..2.5),
+                max_life: rng.random_range(0.5..2.5),
             });
         }
 

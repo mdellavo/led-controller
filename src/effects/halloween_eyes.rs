@@ -1,6 +1,6 @@
 use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 enum EyeState {
@@ -66,7 +66,7 @@ impl HalloweenEyesEffect {
     fn pick_random_pos(&mut self, num_pixels: usize) {
         let span = self.total_eye_width();
         if num_pixels > span {
-            self.eye_pos = rand::thread_rng().gen_range(0..num_pixels - span);
+            self.eye_pos = rand::rng().random_range(0..num_pixels - span);
         } else {
             self.eye_pos = 0;
         }

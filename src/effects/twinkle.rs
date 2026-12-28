@@ -1,6 +1,6 @@
 use crate::effects::{Buffer, Effect};
 use crate::pixels::Color;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 pub struct TwinkleEffect {
@@ -34,9 +34,9 @@ impl Effect for TwinkleEffect {
             for pixel in buffer.iter_mut() {
                 *pixel = [0, 0, 0];
             }
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             for _ in 0..self.count {
-                let idx = rng.gen_range(0..n);
+                let idx = rng.random_range(0..n);
                 buffer[idx] = self.color;
             }
         }
@@ -73,10 +73,10 @@ impl Effect for RandomTwinkleEffect {
             for pixel in buffer.iter_mut() {
                 *pixel = [0, 0, 0];
             }
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             for _ in 0..self.count {
-                let idx = rng.gen_range(0..n);
-                buffer[idx] = [rng.gen(), rng.gen(), rng.gen()];
+                let idx = rng.random_range(0..n);
+                buffer[idx] = [rng.random(), rng.random(), rng.random()];
             }
         }
         true

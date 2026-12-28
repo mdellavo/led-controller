@@ -294,17 +294,7 @@ async fn main() -> anyhow::Result<()> {
     let runner_for_shutdown = runner.clone();
     let state = AppState { runner };
 
-    let app = Router::new()
-        .route("/", get(api::index))
-        .route("/static/app.js", get(api::app_js))
-        .route("/manifest.json", get(api::manifest))
-        .route("/static/icon.svg", get(api::icon_svg))
-        .route("/static/icon-maskable.svg", get(api::icon_maskable_svg))
-        .route("/sw.js", get(api::sw_js))
-        .route("/ws", get(api::ws_handler))
-        .route("/api/state", get(api::get_state))
-        .route("/api/command", post(api::post_command))
-        .with_state(state);
+    let app = build_router(state);
 
     let addr = format!("0.0.0.0:{}", args.port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
@@ -317,6 +307,20 @@ async fn main() -> anyhow::Result<()> {
     runner_for_shutdown.shutdown();
 
     Ok(())
+}
+
+fn build_router(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(api::index))
+        .route("/static/app.js", get(api::app_js))
+        .route("/manifest.json", get(api::manifest))
+        .route("/static/icon.svg", get(api::icon_svg))
+        .route("/static/icon-maskable.svg", get(api::icon_maskable_svg))
+        .route("/sw.js", get(api::sw_js))
+        .route("/ws", get(api::ws_handler))
+        .route("/api/state", get(api::get_state))
+        .route("/api/command", post(api::post_command))
+        .with_state(state)
 }
 
 async fn shutdown_signal() {
@@ -340,5 +344,103 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = ctrl_c => {},
         _ = sigterm => {},
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
+    use tower::ServiceExt;
+
+    fn test_router() -> Router {
+        let pixel_factory: PixelFactory = Arc::new(|_pin: i32, count: usize, _b: u8| {
+            Box::new(pixels::NullPixels::new(count)) as Box<dyn pixels::PixelStrip>
+        });
+        let registry_factory: RegistryFactory = Arc::new(default_registry);
+        let config = RunnerConfig {
+            fade_in_ms: 0,
+            fade_out_ms: 0,
+            crossfade_ms: 0,
+            effect_duration_ms: 0,
+            speed: 1.0,
+            brightness: 1.0,
+            gamma: 2.2,
+            color_order: ColorOrder::parse("rgb").unwrap(),
+            gpio_pin: 18,
+            hw_brightness: 25,
+            initial_playlist: None,
+            initial_playlist_index: 0,
+            state_file: None,
+            palette_cycle_ms: Arc::new(AtomicU64::new(5000)),
+            palette: Arc::new(RwLock::new(vec![[255, 0, 0]])),
+            audio_analysis: Arc::new(AudioAnalysis::new()),
+            initial_audio_devices: Vec::new(),
+            initial_favorites: Vec::new(),
+            initial_composite_layers: Vec::new(),
+            initial_segments: Vec::new(),
+            segment_effect_factory: None,
+        };
+        let runner = Runner::new(
+            pixel_factory(18, 8, 25),
+            default_registry(8),
+            config,
+            pixel_factory,
+            registry_factory,
+        );
+        build_router(AppState { runner })
+    }
+
+    async fn status(req: Request<Body>) -> StatusCode {
+        test_router().oneshot(req).await.unwrap().status()
+    }
+
+    #[tokio::test]
+    async fn get_routes_respond() {
+        for path in [
+            "/",
+            "/static/app.js",
+            "/manifest.json",
+            "/static/icon.svg",
+            "/static/icon-maskable.svg",
+            "/sw.js",
+            "/api/state",
+        ] {
+            let req = Request::get(path).body(Body::empty()).unwrap();
+            assert_eq!(status(req).await, StatusCode::OK, "GET {path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn ws_route_exists() {
+        // Without upgrade headers the extractor rejects the request, but the route matches.
+        let req = Request::get("/ws").body(Body::empty()).unwrap();
+        let code = status(req).await;
+        assert_ne!(code, StatusCode::NOT_FOUND);
+        assert_ne!(code, StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    #[tokio::test]
+    async fn command_route_accepts_and_rejects() {
+        let post = |body: &'static str| {
+            Request::post("/api/command")
+                .header("content-type", "application/json")
+                .body(Body::from(body))
+                .unwrap()
+        };
+        assert_eq!(status(post(r#"{"action":"stop"}"#)).await, StatusCode::OK);
+        assert_eq!(
+            status(post(r#"{"action":"bogus"}"#)).await,
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_route_is_404() {
+        let req = Request::get("/nope").body(Body::empty()).unwrap();
+        assert_eq!(status(req).await, StatusCode::NOT_FOUND);
     }
 }

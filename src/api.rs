@@ -89,7 +89,7 @@ async fn handle_ws(mut socket: WebSocket, app: AppState) {
         let state = app.runner.state.lock().unwrap();
         serde_json::to_string(&*state).unwrap_or_default()
     };
-    if socket.send(Message::Text(initial)).await.is_err() {
+    if socket.send(Message::Text(initial.into())).await.is_err() {
         return;
     }
 
@@ -106,7 +106,7 @@ async fn handle_ws(mut socket: WebSocket, app: AppState) {
                 match result {
                     Ok(state) => {
                         let json = serde_json::to_string(&state).unwrap_or_default();
-                        if socket.send(Message::Text(json)).await.is_err() {
+                        if socket.send(Message::Text(json.into())).await.is_err() {
                             break;
                         }
                     }

@@ -1,5 +1,5 @@
 use crate::effects::{Buffer, Effect};
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 pub struct SparkleEffect {
@@ -25,14 +25,14 @@ impl Effect for SparkleEffect {
 
     fn update(&mut self, buffer: &mut Buffer, delta: Duration) -> bool {
         let dt = delta.as_secs_f32();
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
 
         // randomly trigger new sparkles
         let trigger_count = (self.num_pixels as f32 * dt * 3.0) as usize + 1;
         for _ in 0..trigger_count {
-            let idx = rng.gen_range(0..self.num_pixels);
+            let idx = rng.random_range(0..self.num_pixels);
             if self.target[idx] < 0.1 {
-                self.target[idx] = rng.gen_range(0.5..1.0);
+                self.target[idx] = rng.random_range(0.5..1.0);
             }
         }
 
